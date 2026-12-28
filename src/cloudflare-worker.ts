@@ -1,6 +1,7 @@
 import { launch } from "@cloudflare/playwright";
 type BrowserInstance = Awaited<ReturnType<typeof launch>>;
-type BrowserPage = Awaited<ReturnType<BrowserInstance["newPage"]>>;
+type BrowserContext = Awaited<ReturnType<BrowserInstance["newContext"]>>;
+type BrowserPage = Awaited<ReturnType<BrowserContext["newPage"]>>;
 
 interface Env {
   BROWSER: Parameters<typeof launch>[0];
@@ -114,8 +115,36 @@ async function assertPublicHost(hostname: string): Promise<void> {
   if (!safe) throw new Error("A hostname resolving to a local, private, or reserved IP was blocked.");
 }
 
+async function readLimitedText(request: Request, limit: number): Promise<string> {
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > limit) throw new Error("Request body too large.");
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel();
+        throw new Error("Request body too large.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
+
 export class BrowserSession {
   private browser?: BrowserInstance;
+  private context?: BrowserContext;
   private page?: BrowserPage;
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private state: DurableObjectState, private env: Env) {}
@@ -129,7 +158,8 @@ export class BrowserSession {
   private async getPage(): Promise<BrowserPage> {
     if (!this.browser || !this.browser.isConnected()) {
       this.browser = await launch(this.env.BROWSER, { keep_alive: IDLE_TIMEOUT_MS });
-      this.page = await this.browser.newPage();
+      this.context = await this.browser.newContext({ serviceWorkers: "block" });
+      this.page = await this.context.newPage();
       await this.page.setViewportSize({ width: 390, height: 844 });
       await this.page.route("**/*", async (route: BrowserRoute) => {
         try {
@@ -143,7 +173,8 @@ export class BrowserSession {
         }
       });
     }
-    if (!this.page || this.page.isClosed()) this.page = await this.browser.newPage();
+    if (!this.context) this.context = await this.browser.newContext({ serviceWorkers: "block" });
+    if (!this.page || this.page.isClosed()) this.page = await this.context.newPage();
     await this.page.setViewportSize({ width: 390, height: 844 });
     return this.page;
   }
@@ -156,8 +187,7 @@ export class BrowserSession {
     if (used >= DAILY_BROWSER_BUDGET_MS) return json({ error: "Daily free browser budget reached (8 minutes). Try again after the UTC day resets." }, 429);
     let command: BrowserCommand;
     try {
-      const raw = await request.text();
-      if (raw.length > MAX_REQUEST_BODY) return json({ error: "Request body too large." }, 413);
+      const raw = await readLimitedText(request, MAX_REQUEST_BODY);
       command = JSON.parse(raw) as BrowserCommand;
     } catch { return json({ error: "Invalid JSON request." }, 400); }
 
@@ -221,7 +251,9 @@ export class BrowserSession {
   }
 
   async alarm(): Promise<void> {
+    if (this.context) await this.context.close().catch(() => undefined);
     if (this.browser?.isConnected()) await this.browser.close();
+    this.context = undefined;
     this.browser = undefined;
     this.page = undefined;
   }
@@ -240,9 +272,9 @@ async function authorized(request: Request, env: Env): Promise<boolean> {
   return header.startsWith("Bearer ") && Boolean(env.BROWSER_AGENT_TOKEN) && constantTimeEqual(header.slice(7), env.BROWSER_AGENT_TOKEN);
 }
 async function readJson(request: Request): Promise<Record<string, unknown>> {
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_REQUEST_BODY) throw new Error("Request body too large.");
-  const data = await request.json() as unknown;
+  const raw = await readLimitedText(request, MAX_REQUEST_BODY);
+  let data: unknown;
+  try { data = JSON.parse(raw); } catch { throw new Error("Invalid JSON request."); }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("JSON object required.");
   return data as Record<string, unknown>;
 }
