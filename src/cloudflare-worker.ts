@@ -26,7 +26,7 @@ interface DurableObjectState { storage: DurableObjectStorage }
 interface BrowserCommand { action: string; url?: string; selector?: string; text?: string; deltaY?: number; x?: number; y?: number }
 
 const DAILY_BROWSER_BUDGET_MS = 8 * 60 * 1000;
-const IDLE_TIMEOUT_MS = 45_000;
+const IDLE_TIMEOUT_MS = 120_000;
 const MAX_REQUEST_BODY = 32_768;
 
 function json(data: unknown, status = 200): Response {
@@ -88,7 +88,7 @@ const GUARDED_PLATFORM_ROOTS = [
   "twitch.tv", "ttvnw.net"
 ];
 function browserGuardrailDomain(hostname: string): string {
-  const host = hostname.replace(/^\\[|\\]$/g, "").toLowerCase();
+  const host = hostname.toLowerCase();
   return GUARDED_PLATFORM_ROOTS.find((root) => host === root || host.endsWith("." + root)) ?? host;
 }
 function validateUrl(raw: string): URL {
@@ -98,8 +98,7 @@ function validateUrl(raw: string): URL {
   if (u.username || u.password) throw new Error("URLs with embedded credentials are blocked.");
   const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || !host.includes(".") && !/^\d/.test(host)) throw new Error("Local hostnames are blocked.");
-  if (/^\d+(\.\d+){3}$/.test(host) && !isPublicIPv4(host)) throw new Error("Non-public IP addresses are blocked.");
-  if (host.includes(":") && !isPublicIPv6(host)) throw new Error("Non-public IPv6 addresses are blocked.");
+  if (/^\d+(\.\d+){3}$/.test(host) || host.includes(":")) throw new Error("IP-literal URLs are not supported; use a public hostname.");
   return u;
 }
 const dnsCache = new Map<string, { expires: number; safe: boolean }>();
@@ -407,6 +406,7 @@ export default {
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/app")) return env.ASSETS.fetch(new Request(new URL("/index.html", url), { headers: request.headers }));
     if (request.method === "GET" && url.pathname === "/health") return json({ status: "ok", service: "personal-browser-agent-cloudflare" });
     if (!await authorized(request, env)) return json({ error: "A valid Bearer token is required." }, 401);
+    if (url.pathname === "/session" && request.method === "GET") return json({ connected: true, service: "personal-browser-agent" });
     if (url.pathname === "/mcp" && request.method === "POST") {
       try { const response = await mcp(request, env); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, statusText: response.statusText, headers }); } catch (error) { const response = json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: error instanceof Error ? error.message : "Invalid request." } }, 400); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, headers }); }
     }
