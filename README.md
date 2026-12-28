@@ -1,44 +1,35 @@
 # Personal Browser Agent
 
-An open-source, mobile-friendly AI browser agent that turns natural-language instructions into controlled browser actions.
+An open-source browser automation agent with a local MCP interface and a token-authenticated HTTP API for private, single-user deployments.
 
-**Status:** Early development (v0.1 scaffold) · **License:** MIT · **Runtime:** Node.js 22+
+**Status:** Early development (v0.1) · **License:** MIT · **Runtime:** Node.js 22+
 
-## What it aims to do
+## Current capabilities
 
-- Open public web pages and inspect their visible content.
-- Click, type, scroll, and capture screenshots under explicit user direction.
-- Expose browser capabilities through the Model Context Protocol (MCP).
-- Support Persian instructions through the connected AI client.
-- Provide a responsive web control panel in a later milestone.
+- Navigate to public HTTP(S) pages and read visible text.
+- Click, fill inputs, scroll, and capture screenshots with Playwright.
+- Expose the same browser session through MCP over stdio or a private HTTP API.
+- Keep one browser session alive for the lifetime of the server process.
 
-The first milestone is a local MCP browser server. A hosted browser service and mobile web panel come later; neither is implied to exist yet.
+A Persian-first mobile dashboard, multi-user accounts, and a hosted public service are not implemented yet.
 
 ## Architecture
 
 ```text
-ChatGPT / MCP client
-        |
-        | MCP over stdio
-        v
-Node.js MCP server
-        |
-        v
-Playwright browser
-        |
-        v
-Public websites
+ChatGPT / MCP client ── MCP stdio ──┐
+                                    ├── Node.js process ── Playwright ── Public websites
+Private mobile client ── HTTP API ──┘
 ```
 
-The browser runtime is intentionally separated from any future web dashboard/API so it can later run in a persistent container. Short-lived serverless functions are not suitable for keeping browser sessions alive.
+The HTTP runtime is designed for a persistent container. Short-lived serverless functions are not suitable for keeping browser sessions alive.
 
 ## Requirements
 
 - Node.js 22 or newer
 - npm
-- Playwright browser dependencies (installed by the setup commands)
+- Chromium and its system dependencies (installed by Playwright)
 
-## Local development
+## Local MCP server
 
 ```bash
 npm install
@@ -47,7 +38,47 @@ npm run build
 npm start
 ```
 
-The server communicates over **stdio**. Configure your MCP client to launch `node` with the built entry point `dist/index.js`, using this repository as the working directory.
+Configure your MCP client to launch `node` with `dist/index.js`, using this repository as the working directory.
+
+## Private HTTP API
+
+Set a random secret of at least 32 bytes before starting the API:
+
+```bash
+export BROWSER_AGENT_TOKEN="$(openssl rand -hex 32)"
+npm install
+npx playwright install chromium
+npm run build
+npm run start:http
+```
+
+The API listens on port 3000 by default. Every route except `GET /health` requires `Authorization: Bearer <BROWSER_AGENT_TOKEN>`. If a browser-based client needs cross-origin access, set `ALLOWED_ORIGIN` to that exact origin; otherwise leave it unset.
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/health` | Basic process health |
+| POST | `/navigate` | JSON body: `{"url":"https://example.com"}` |
+| GET | `/text` | Read visible page text |
+| POST | `/click` | JSON body: `{"selector":"button"}` |
+| POST | `/type` | JSON body: `{"selector":"input","text":"hello"}` |
+| POST | `/scroll` | JSON body: `{"deltaY":700}` |
+| GET | `/screenshot` | Return current screenshot as PNG |
+
+## Docker
+
+Build the image:
+
+```bash
+docker build -t personal-browser-agent .
+```
+
+Run it bound to localhost only:
+
+```bash
+docker run --rm -p 127.0.0.1:3000:3000 \
+  -e BROWSER_AGENT_TOKEN="$(openssl rand -hex 32)" \
+  personal-browser-agent
+```
 
 ## Initial MCP tools
 
@@ -55,30 +86,34 @@ The server communicates over **stdio**. Configure your MCP client to launch `nod
 |---|---|
 | `browser_navigate` | Open an HTTP(S) page |
 | `browser_get_text` | Read visible page text |
-| `browser_click` | Click an element using a Playwright locator |
-| `browser_type` | Enter text into an element |
+| `browser_click` | Click a Playwright locator |
+| `browser_type` | Fill an input |
 | `browser_scroll` | Scroll the current page |
 | `browser_screenshot` | Capture the current page |
 
-## Safety boundaries
+## Security boundaries
 
-- The initial release is intended for public pages and local, trusted MCP clients.
-- Do not expose this server directly to the public internet.
+- **Do not expose the HTTP API or MCP server directly to the public internet.** The HTTP token is a single shared secret, not multi-user authentication.
+- Bind Docker to localhost as shown. For remote use, put it behind a properly configured TLS reverse proxy and private network.
+- URL filtering is an initial safeguard, not complete SSRF protection. DNS rebinding, IPv6 edge cases, redirects, and browser network isolation still require hardening before any public or multi-user deployment.
 - Do not add passwords, API keys, cookies, browser profiles, or session data to Git.
-- Authentication, purchases, submissions, downloads, and other consequential actions require a separate explicit-consent design before implementation.
+- Authentication to websites, purchases, submissions, downloads, and other consequential actions require a separate explicit-consent design.
 - Page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
 - Respect website terms, access controls, and applicable laws. This project is not intended to bypass CAPTCHAs, paywalls, or anti-bot protections.
 
 ## Roadmap
 
 - [x] Public repository and MIT license
-- [x] Initial MCP + Playwright scaffold
-- [ ] Automated tests and security hardening
-- [ ] Persistent remote browser runtime
+- [x] Initial MCP + Playwright implementation
+- [x] Token-authenticated private HTTP API
+- [x] Initial URL-validation unit tests and CI typecheck/build
+- [x] Docker container definition
+- [ ] Expanded SSRF protection and browser network isolation
+- [ ] Persistent remote browser runtime and deployment
 - [ ] Responsive Persian-first mobile dashboard
-- [ ] Session management and user authentication
+- [ ] User/session management and consent workflow
 - [ ] Social-page and product research workflows
-- [ ] Docker deployment and hosted setup guide
+- [ ] End-to-end browser tests and release 0.1
 
 ## Contributing
 
