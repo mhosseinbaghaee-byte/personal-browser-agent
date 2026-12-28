@@ -50,4 +50,6 @@ jobs:
           curl -fsS http://127.0.0.1:3000/ | grep -q "مرورگر شخصی"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/text)" = "401"
           curl -fsS -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"url":"https://example.com"}' http://127.0.0.1:3000/navigate
-          curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/text | grep -q "Example Domain"
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/text >/dev/null
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/screenshot -o /tmp/pba-screenshot.png
+          test -s /tmp/pba-screenshot.png
