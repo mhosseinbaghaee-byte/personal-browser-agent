@@ -1,6 +1,7 @@
 FROM node:22-bookworm
 
 ENV NODE_ENV=production
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 WORKDIR /app
 
 COPY package*.json ./
@@ -10,6 +11,7 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build \
     && npx playwright install --with-deps chromium \
+    && chmod -R a+rX /ms-playwright \
     && npm prune --omit=dev
 
 ENV PORT=3000
