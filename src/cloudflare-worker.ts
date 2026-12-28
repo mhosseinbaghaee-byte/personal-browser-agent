@@ -161,7 +161,7 @@ export class BrowserSession {
       this.context = await this.browser.newContext({ serviceWorkers: "block" });
       this.page = await this.context.newPage();
       await this.page.setViewportSize({ width: 390, height: 844 });
-      await this.page.route("**/*", async (route: BrowserRoute) => {
+      await this.context.route("**/*", async (route: BrowserRoute) => {
         try {
           const initialUrl = route.request().url();
           if (/^(data|blob|about):/i.test(initialUrl)) return route.continue();
@@ -193,6 +193,21 @@ export class BrowserSession {
           throw new Error("Too many redirects.");
         } catch {
           await route.abort("blockedbyclient");
+        }
+      });
+      await this.context.routeWebSocket("**/*", async (socket) => {
+        try {
+          const socketUrl = new URL(socket.url());
+          if (socketUrl.protocol !== "ws:" && socketUrl.protocol !== "wss:") {
+            throw new Error("Unsupported WebSocket protocol.");
+          }
+          const destination = new URL(socketUrl.toString());
+          destination.protocol = socketUrl.protocol === "wss:" ? "https:" : "http:";
+          const validated = validateUrl(destination.toString());
+          await assertPublicHost(validated.hostname);
+          socket.connectToServer();
+        } catch {
+          await socket.close({ code: 1008, reason: "WebSocket destination blocked by browser security policy." });
         }
       });
     }
