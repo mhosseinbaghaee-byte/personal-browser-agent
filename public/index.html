@@ -69,7 +69,7 @@
   </header>
 
   <main id="page-area">
-    <div id="empty"><strong>مرورگر شخصی</strong>نشانی یک وب‌سایت را در نوار بالا وارد کن.</div>
+    <div id="empty"><strong id="empty-title">مرورگر شخصی</strong><span id="empty-description">نشانی یک وب‌سایت را در نوار بالا وارد کن.</span></div>
     <img id="page-shot" alt="نمای زندهٔ صفحهٔ مرورگر" draggable="false">
     <div id="loading">در حال اجرا…</div>
   </main>
@@ -97,9 +97,9 @@
 
   <section id="connect-panel">
     <div class="connect-card">
-      <h1>مرورگر شخصی</h1>
-      <p>برای اتصال به مرورگر ابری، کلید خصوصی را وارد کن. کلید فقط در حافظهٔ همین صفحه نگهداری می‌شود.</p>
-      <label for="token">کلید دسترسی</label>
+      <h1 id="connect-title">مرورگر شخصی</h1>
+      <p id="connect-description">برای اتصال به مرورگر ابری، کلید خصوصی را وارد کن. کلید فقط در حافظهٔ همین صفحه نگهداری می‌شود.</p>
+      <label id="token-label" for="token">کلید دسترسی</label>
       <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Bearer token">
       <button id="connect">اتصال امن</button>
       <div id="connect-error"></div>
@@ -116,8 +116,8 @@
   let busy = false;
   const $ = (id) => document.getElementById(id);
   const translations = {
-    fa: {title:"مرورگر شخصی",placeholder:"جست‌وجو یا وارد کردن نشانی",ready:"مرورگر آمادهٔ اتصال است",connected:"اتصال برقرار است",connecting:"در حال اتصال…",loading:"در حال اجرا…",typePlaceholder:"متن را در صفحهٔ باز وارد کن",send:"ارسال",needToken:"ابتدا اتصال را برقرار کن.",badToken:"کلید دسترسی معتبر نیست.",connectedMsg:"اتصال برقرار شد.",failed:"عملیات ناموفق بود.",sent:"متن به صفحه وارد شد.",disconnected:"اتصال قطع شد.",read:"متن صفحه در خروجی دریافت شد."},
-    en: {title:"Personal Browser",placeholder:"Search or enter address",ready:"Browser ready to connect",connected:"Connected",connecting:"Connecting…",loading:"Working…",typePlaceholder:"Type into the open webpage",send:"Send",needToken:"Connect first.",badToken:"Invalid access token.",connectedMsg:"Connected.",failed:"Operation failed.",sent:"Text entered into the page.",disconnected:"Disconnected.",read:"Page text received."}
+    fa: {title:"مرورگر شخصی",placeholder:"جست‌وجو یا وارد کردن نشانی",ready:"مرورگر آمادهٔ اتصال است",connected:"اتصال برقرار است",connecting:"در حال اتصال…",loading:"در حال اجرا…",typePlaceholder:"متن را در صفحهٔ باز وارد کن",send:"ارسال",needToken:"ابتدا اتصال را برقرار کن.",badToken:"کلید دسترسی معتبر نیست.",connectedMsg:"اتصال برقرار شد.",failed:"عملیات ناموفق بود.",sent:"متن به صفحه وارد شد.",disconnected:"اتصال قطع شد.",read:"متن صفحه دریافت شد.",emptyDescription:"نشانی یک وب‌سایت را در نوار بالا وارد کن.",connectDescription:"برای اتصال به مرورگر ابری، کلید خصوصی را وارد کن. کلید فقط در حافظهٔ همین صفحه نگهداری می‌شود.",tokenLabel:"کلید دسترسی",connectButton:"اتصال امن",keyboardMenu:"⌨️ نمایش کادر تایپ",readMenu:"خواندن متن صفحه",disconnectMenu:"قطع اتصال",languageMenu:"English / فارسی",back:"بازگشت",forward:"جلو",reload:"بازخوانی",go:"باز کردن",keyboard:"کیبورد",tabs:"تعداد زبانه",menu:"منو"},
+    en: {title:"Personal Browser",placeholder:"Search or enter address",ready:"Browser ready to connect",connected:"Connected",connecting:"Connecting…",loading:"Working…",typePlaceholder:"Type into the open webpage",send:"Send",needToken:"Connect first.",badToken:"Invalid access token.",connectedMsg:"Connected.",failed:"Operation failed.",sent:"Text entered into the page.",disconnected:"Disconnected.",read:"Page text received.",emptyDescription:"Enter a website address in the bar above.",connectDescription:"Enter your private key to connect to the cloud browser. The key stays in this page's memory only.",tokenLabel:"Access key",connectButton:"Connect securely",keyboardMenu:"⌨️ Show typing field",readMenu:"Read page text",disconnectMenu:"Disconnect",languageMenu:"فارسی / English",back:"Back",forward:"Forward",reload:"Reload",go:"Go",keyboard:"Keyboard",tabs:"Tabs",menu:"Menu"}
   };
   const t = (key) => translations[currentLanguage][key] || key;
   const showStatus = (message, error=false) => {
@@ -257,6 +257,24 @@
     $("page-text").placeholder = t("typePlaceholder");
     $("send-text").textContent = t("send");
     $("connection-label").textContent = bearerToken ? t("connected") : t("ready");
+    $("empty-title").textContent = t("title");
+    $("empty-description").textContent = t("emptyDescription");
+    $("connect-title").textContent = t("title");
+    $("connect-description").textContent = t("connectDescription");
+    $("token-label").textContent = t("tokenLabel");
+    $("connect").textContent = t("connectButton");
+    $("toggle-keyboard").textContent = t("keyboardMenu");
+    $("read-page").textContent = t("readMenu");
+    $("disconnect").textContent = t("disconnectMenu");
+    $("switch-language").textContent = t("languageMenu");
+    $("loading").textContent = t("loading");
+    $("back").setAttribute("aria-label",t("back"));
+    $("forward").setAttribute("aria-label",t("forward"));
+    $("reload").setAttribute("aria-label",t("reload"));
+    $("go").setAttribute("aria-label",t("go"));
+    $("keyboard-button").setAttribute("aria-label",t("keyboard"));
+    $("tab-button").setAttribute("aria-label",t("tabs"));
+    $("menu-button").setAttribute("aria-label",t("menu"));
     $("language").textContent = language === "fa" ? "English" : "فارسی";
   }
   $("connect").addEventListener("click", connect);
