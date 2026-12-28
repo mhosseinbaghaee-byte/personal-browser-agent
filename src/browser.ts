@@ -12,7 +12,7 @@ async function currentPage(): Promise<Page> {
   return page;
 }
 
-function validatePublicHttpUrl(rawUrl: string): URL {
+export function validatePublicHttpUrl(rawUrl: string): URL {
   let url: URL;
   try {
     url = new URL(rawUrl);
