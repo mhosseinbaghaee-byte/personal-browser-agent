@@ -11,7 +11,8 @@ An open-source browser automation agent with two runtimes:
 
 - Navigate to public HTTP(S) pages, read visible text, click, type, scroll, and capture screenshots.
 - Use the same six browser tools through local MCP or the Cloudflare MCP endpoint.
-- Keep a remote browser session alive between requests and close it after inactivity.
+- Reconnect to the same remote browser session across Worker requests and Durable Object restarts; close it after inactivity.
+- Open a short-lived Cloudflare Live View URL to watch and interact with the exact same browser session from the phone.
 - Serve the existing responsive Persian-English dashboard from Cloudflare Workers static assets.
 - Enforce a conservative daily browser-use budget in the Cloudflare runtime.
 - Validate destination URLs and DNS answers, reject IP-literal destinations, and apply Cloudflare Browser Run hostname guardrails to each browser session.
@@ -80,6 +81,7 @@ All endpoints except `GET /health` and the dashboard require `Authorization: Bea
 | GET | `/` or `/app` | Mobile dashboard |
 | GET | `/health` | Health check |
 | GET | `/session` | Verify the dashboard bearer token without launching a browser |
+| GET | `/live-view` | Create a five-minute Live View URL for the current browser session |
 | POST | `/mcp` | Stateless MCP Streamable HTTP (JSON-RPC) |
 | POST | `/navigate` | JSON: `{"url":"https://example.com"}` |
 | GET | `/text` | Read current page text |
@@ -122,7 +124,8 @@ The local HTTP API is started with `npm run start:http` after building. Docker i
 
 - Keep the bearer token private. Anyone holding it can control the browser session.
 - The Cloudflare deployment is a single-owner service, not a multi-user product. Do not share the token or expose it in client-side source code.
-- Each Browser Run session is launched with Cloudflare hostname guardrails for the selected site and the curated `common-cdns` set. Redirects and WebSockets are further restricted to that site family. Changing to another top-level site creates a fresh browser session; cookies and login state do not carry across that change.
+- Each Browser Run session is launched with Cloudflare hostname guardrails for the selected site and the curated `common-cdns` set. Redirects and WebSockets are further restricted to that site family. Changing to another top-level site creates a fresh browser session; cookies and login state do not carry across that change. Within the same site family, the Durable Object reconnects to the stored Browser Run session so the current page and login state survive Worker restarts and short disconnections.
+- Live View URLs grant access to the browser session. They expire after five minutes; do not share them.
 - IP-literal URLs are rejected. URL parsing and DNS checks remain defense-in-depth; hostname guardrails are not IP pinning and must not be described as a complete network-level SSRF boundary. Keep this deployment private and single-owner until independent egress-security testing is complete.
 - Browser page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
 - Authentication to websites, purchases, submissions, downloads, and other consequential actions require explicit user consent.
