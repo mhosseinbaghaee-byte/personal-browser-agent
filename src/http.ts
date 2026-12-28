@@ -173,6 +173,10 @@ const server = createServer(async (req, res) => {
   }
 
   try {
+    if (path === "/mcp") {
+      await handleMcpRequest(req, res);
+      return;
+    }
     if (req.method === "GET" && path === "/text") {
       sendJson(res, 200, { text: await getText() });
       return;
@@ -218,6 +222,8 @@ server.listen(port, "0.0.0.0", () => {
 
 async function shutdown(): Promise<void> {
   server.close();
+  await Promise.all([...mcpSessions.values()].map((session) => session.transport.close()));
+  mcpSessions.clear();
   await closeBrowser();
   process.exit(0);
 }
