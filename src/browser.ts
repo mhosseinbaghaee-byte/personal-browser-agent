@@ -113,7 +113,7 @@ async function guardBrowserRequest(route: Route): Promise<void> {
 async function currentPage(): Promise<Page> {
   if (!browser || !browser.isConnected()) {
     browser = await chromium.launch({ headless: true });
-    context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+    context = await browser.newContext({ viewport: { width: 1365, height: 900 }, serviceWorkers: "block" });
     await context.route("**/*", guardBrowserRequest);
     page = await context.newPage();
   }
