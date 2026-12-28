@@ -34,5 +34,7 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
       - name: Build Docker image
         run: docker build -t personal-browser-agent:ci .
