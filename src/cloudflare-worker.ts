@@ -91,6 +91,30 @@ const GUARDED_PLATFORM_ROOTS = [
   "linkedin.com", "licdn.com", "pinterest.com", "pinimg.com",
   "twitch.tv", "ttvnw.net"
 ];
+const SITE_ALLOWED_DOMAINS: Record<string, string[]> = {
+  "instagram.com": ["instagram.com", "*.instagram.com", "cdninstagram.com", "*.cdninstagram.com", "facebook.com", "*.facebook.com", "fbcdn.net", "*.fbcdn.net", "fbsbx.com", "*.fbsbx.com"],
+  "youtube.com": ["youtube.com", "*.youtube.com", "youtube-nocookie.com", "*.youtube-nocookie.com", "google.com", "*.google.com", "googlevideo.com", "*.googlevideo.com", "ytimg.com", "*.ytimg.com", "gstatic.com", "*.gstatic.com", "googleusercontent.com", "*.googleusercontent.com", "googleapis.com", "*.googleapis.com", "ggpht.com", "*.ggpht.com", "youtu.be", "*.youtu.be"],
+  "tiktok.com": ["tiktok.com", "*.tiktok.com", "tiktokcdn.com", "*.tiktokcdn.com", "tiktokv.com", "*.tiktokv.com", "byteoversea.com", "*.byteoversea.com"],
+  "reddit.com": ["reddit.com", "*.reddit.com", "redd.it", "*.redd.it", "redditmedia.com", "*.redditmedia.com", "redditstatic.com", "*.redditstatic.com"],
+  "x.com": ["x.com", "*.x.com", "twitter.com", "*.twitter.com", "twimg.com", "*.twimg.com", "t.co", "*.t.co"],
+  "twitter.com": ["x.com", "*.x.com", "twitter.com", "*.twitter.com", "twimg.com", "*.twimg.com", "t.co", "*.t.co"],
+  "linkedin.com": ["linkedin.com", "*.linkedin.com", "licdn.com", "*.licdn.com"],
+  "pinterest.com": ["pinterest.com", "*.pinterest.com", "pinimg.com", "*.pinimg.com"],
+  "twitch.tv": ["twitch.tv", "*.twitch.tv", "ttvnw.net", "*.ttvnw.net"]
+};
+function allowedDomainsForSite(root: string): string[] {
+  return SITE_ALLOWED_DOMAINS[root] ?? [root, "*." + root];
+}
+function matchesAllowedSiteHost(root: string, hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return allowedDomainsForSite(root).some((pattern) => {
+    if (pattern.startsWith("*.")) {
+      const suffix = pattern.slice(1);
+      return host.endsWith(suffix) && host !== pattern.slice(2);
+    }
+    return host === pattern;
+  });
+}
 function browserGuardrailDomain(hostname: string): string {
   const host = hostname.toLowerCase();
   return GUARDED_PLATFORM_ROOTS.find((root) => host === root || host.endsWith("." + root)) ?? host;
@@ -219,7 +243,7 @@ export class BrowserSession {
         const session = await acquire(this.env.BROWSER, {
           keep_alive: IDLE_TIMEOUT_MS,
           guardrails: {
-            allowedDomains: [nextDomain, "*." + nextDomain],
+            allowedDomains: allowedDomainsForSite(nextDomain),
             allowedDomainSets: ["common-cdns"]
           }
         } as never);
@@ -243,8 +267,9 @@ export class BrowserSession {
           const previousRequest = request.redirectedFrom();
           if (previousRequest) {
             const previousUrl = validateUrl(previousRequest.url());
-            if (browserGuardrailDomain(previousUrl.hostname) !== browserGuardrailDomain(current.hostname) || previousUrl.protocol !== current.protocol) {
-              throw new Error("Cross-site or scheme-changing redirects are blocked. Navigate to the destination directly.");
+            const sessionRoot = this.allowedDomain ?? browserGuardrailDomain(previousUrl.hostname);
+            if (!matchesAllowedSiteHost(sessionRoot, previousUrl.hostname) || !matchesAllowedSiteHost(sessionRoot, current.hostname) || previousUrl.protocol !== current.protocol) {
+              throw new Error("Redirects outside the approved host family are blocked. Navigate to the destination directly.");
             }
             if (!["GET", "HEAD"].includes(previousRequest.method().toUpperCase()) || !["GET", "HEAD"].includes(method)) {
               throw new Error("Redirects for non-GET/HEAD requests are blocked.");
@@ -263,7 +288,7 @@ export class BrowserSession {
           const destination = new URL(socketUrl.toString());
           destination.protocol = socketUrl.protocol === "wss:" ? "https:" : "http:";
           const validated = validateUrl(destination.toString());
-          if (browserGuardrailDomain(validated.hostname) !== this.allowedDomain) throw new Error("Cross-site WebSocket connections are blocked.");
+          if (!this.allowedDomain || !matchesAllowedSiteHost(this.allowedDomain, validated.hostname)) throw new Error("WebSocket host is outside the approved host family.");
           await assertPublicHost(validated.hostname);
           socket.connectToServer();
         } catch {
