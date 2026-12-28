@@ -36,6 +36,8 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: Bundle Cloudflare Worker (no deployment)
+        run: npm run cf:check
       - name: Audit production dependencies
         run: npm audit --omit=dev
       - name: Build Docker image
