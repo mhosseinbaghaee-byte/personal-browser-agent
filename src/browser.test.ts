@@ -1,6 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isPublicIpAddress, validatePublicHttpUrl } from "./browser.js";
+import {
+  click,
+  closeBrowser,
+  getText,
+  isPublicIpAddress,
+  screenshot,
+  scrollPage,
+  setTestContent,
+  typeText,
+  validatePublicHttpUrl
+} from "./browser.js";
+
+process.env.NODE_ENV = "test";
 
 test("accepts public HTTP and HTTPS URLs", () => {
   assert.equal(validatePublicHttpUrl("https://example.com/path").hostname, "example.com");
@@ -42,4 +54,28 @@ test("rejects IPv6 loopback, unique-local, link-local and documentation ranges",
 
 test("accepts global-unicast IPv6 addresses", () => {
   assert.equal(isPublicIpAddress("2606:4700:4700::1111"), true);
+});
+
+test("executes click, text entry, scrolling, text extraction and screenshot on a controlled page", async () => {
+  try {
+    await setTestContent(`<!doctype html>
+      <html><body style="min-height:2400px">
+        <button id="action">Run</button>
+        <input id="name" />
+        <p id="result">Ready</p>
+        <script>
+          document.querySelector("#action").addEventListener("click", () => {
+            document.querySelector("#result").textContent = "Clicked successfully";
+          });
+        </script>
+      </body></html>`);
+    assert.match(await click("#action"), /Clicked: #action/);
+    await typeText("#name", "Browser test");
+    assert.match(await getText(), /Clicked successfully/);
+    assert.match(await scrollPage(700), /Scrolled by 700 pixels/);
+    const image = await screenshot();
+    assert.ok(image.length > 1000);
+  } finally {
+    await closeBrowser();
+  }
 });
