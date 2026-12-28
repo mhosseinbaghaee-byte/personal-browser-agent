@@ -209,8 +209,8 @@ export class BrowserSession {
           const previousRequest = request.redirectedFrom();
           if (previousRequest) {
             const previousUrl = validateUrl(previousRequest.url());
-            if (previousUrl.origin !== current.origin || previousUrl.protocol !== current.protocol) {
-              throw new Error("Cross-origin or scheme-changing redirects are blocked. Navigate to the destination directly.");
+            if (browserGuardrailDomain(previousUrl.hostname) !== browserGuardrailDomain(current.hostname) || previousUrl.protocol !== current.protocol) {
+              throw new Error("Cross-site or scheme-changing redirects are blocked. Navigate to the destination directly.");
             }
             if (!["GET", "HEAD"].includes(previousRequest.method().toUpperCase()) || !["GET", "HEAD"].includes(method)) {
               throw new Error("Redirects for non-GET/HEAD requests are blocked.");
@@ -229,6 +229,7 @@ export class BrowserSession {
           const destination = new URL(socketUrl.toString());
           destination.protocol = socketUrl.protocol === "wss:" ? "https:" : "http:";
           const validated = validateUrl(destination.toString());
+          if (browserGuardrailDomain(validated.hostname) !== this.allowedDomain) throw new Error("Cross-site WebSocket connections are blocked.");
           await assertPublicHost(validated.hostname);
           socket.connectToServer();
         } catch {
