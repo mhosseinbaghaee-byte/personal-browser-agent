@@ -291,7 +291,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") return json({ status: "ok", service: "personal-browser-agent-cloudflare" });
     if (!await authorized(request, env)) return json({ error: "A valid Bearer token is required." }, 401);
     if (url.pathname === "/mcp" && request.method === "POST") {
-      try { return await mcp(request, env); } catch (error) { return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: error instanceof Error ? error.message : "Invalid request." } }, 400); }
+      try { const response = await mcp(request, env); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, statusText: response.statusText, headers }); } catch (error) { const response = json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: error instanceof Error ? error.message : "Invalid request." } }, 400); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, headers }); }
     }
     const paths: Record<string, string> = { "/navigate": "navigate", "/text": "text", "/click": "click", "/type": "type", "/scroll": "scroll", "/screenshot": "screenshot" };
     const action = paths[url.pathname];
