@@ -75,7 +75,7 @@
   </main>
 
   <section class="keyboard-dock" id="keyboard-dock">
-    <input id="page-text" type="password" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="متن یا رمز را در صفحهٔ باز وارد کن">
+    <input id="page-text" type="password" inputmode="text" enterkeyhint="send" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="متن یا رمز را در صفحهٔ باز وارد کن">
     <button id="send-text">ارسال</button>
   </section>
 
@@ -291,7 +291,7 @@
   $("page-text").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); sendText(); } });
   $("menu-button").addEventListener("click", () => $("menu").style.display = $("menu").style.display === "block" ? "none" : "block");
   $("read-page").addEventListener("click", async () => { $("menu").style.display="none"; try { const r=await api("/text"); const d=await r.json(); showStatus(t("read")); } catch(e) { showStatus(e.message,true); } });
-  $("disconnect").addEventListener("click", () => { bearerToken=""; $("connect-panel").style.display="flex"; $("menu").style.display="none"; $("connection-label").textContent=t("ready"); $("connection-dot").style.background="#fdd663"; showStatus(t("disconnected")); });
+  $("disconnect").addEventListener("click", () => { bearerToken=""; $("connect-panel").style.display="flex"; $("menu").style.display="none"; $("connection-label").textContent=t("ready"); $("connection-dot").style.background="#fdd663"; $("page-shot").style.display="none"; $("empty").style.display="block"; $("address").value=""; if(screenshotUrl){URL.revokeObjectURL(screenshotUrl);screenshotUrl="";} showStatus(t("disconnected")); });
   $("switch-language").addEventListener("click", () => { $("menu").style.display="none"; setLanguage(currentLanguage === "fa" ? "en" : "fa"); });
   $("language").addEventListener("click", () => setLanguage(currentLanguage === "fa" ? "en" : "fa"));
   document.addEventListener("click", event => { if (!$("menu").contains(event.target) && event.target !== $("menu-button")) $("menu").style.display="none"; });
