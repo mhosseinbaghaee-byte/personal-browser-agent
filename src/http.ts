@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { click, closeBrowser, getText, navigate, screenshot, scrollPage, typeText } from "./browser.js";
 
 const token = process.env.BROWSER_AGENT_TOKEN ?? "";
@@ -9,6 +10,7 @@ if (Buffer.byteLength(token, "utf8") < 32) {
 
 const port = Number.parseInt(process.env.PORT ?? "3000", 10);
 const allowedOrigin = process.env.ALLOWED_ORIGIN;
+const dashboardHtml = readFile(new URL("../public/index.html", import.meta.url));
 const maxBodyBytes = 32 * 1024;
 const rateWindowMs = 60_000;
 const rateLimit = 120;
@@ -66,12 +68,17 @@ function requiredString(body: Record<string, unknown>, key: string): string {
 const server = createServer(async (req, res) => {
   const origin = req.headers.origin;
   if (origin) {
-    if (!allowedOrigin || origin !== allowedOrigin) {
+    const host = req.headers.host ?? "";
+    const sameOrigin = origin === `http://${host}` || origin === `https://${host}`;
+    const configuredOrigin = Boolean(allowedOrigin && origin === allowedOrigin);
+    if (!sameOrigin && !configuredOrigin) {
       sendJson(res, 403, { error: "Origin is not allowed." });
       return;
     }
-    res.setHeader("access-control-allow-origin", allowedOrigin);
-    res.setHeader("vary", "Origin");
+    if (configuredOrigin) {
+      res.setHeader("access-control-allow-origin", allowedOrigin!);
+      res.setHeader("vary", "Origin");
+    }
     res.setHeader("access-control-allow-headers", "Authorization, Content-Type");
     res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
   }
@@ -83,6 +90,20 @@ const server = createServer(async (req, res) => {
   }
 
   const path = new URL(req.url ?? "/", "http://localhost").pathname;
+  if (req.method === "GET" && (path === "/" || path === "/app")) {
+    const html = await dashboardHtml;
+    res.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "referrer-policy": "no-referrer",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'"
+    });
+    res.end(html);
+    return;
+  }
+
   if (req.method === "GET" && path === "/health") {
     sendJson(res, 200, { status: "ok", service: "personal-browser-agent" });
     return;
