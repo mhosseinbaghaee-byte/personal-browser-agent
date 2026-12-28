@@ -8,7 +8,7 @@ An open-source browser automation agent with a local MCP interface, a token-auth
 
 - Navigate to public HTTP(S) pages and read visible text.
 - Click, fill inputs, scroll, and capture screenshots with Playwright.
-- Expose the same browser session through MCP over stdio or a private HTTP API.
+- Expose the same browser session through local MCP stdio, an authenticated Streamable HTTP MCP endpoint (`/mcp`), or the private browser HTTP API.
 - Keep one browser session alive for the lifetime of the server process.
 
 Multi-user accounts and a hosted public service are not implemented yet.
@@ -61,6 +61,7 @@ The dashboard is available at `http://localhost:3000/`. The API listens on port 
 | Method | Route | Purpose |
 |---|---|---|
 | GET | `/health` | Basic process health |
+| POST / GET / DELETE | `/mcp` | Authenticated Streamable HTTP MCP transport (session-based) |
 | POST | `/navigate` | JSON body: `{"url":"https://example.com"}` |
 | GET | `/text` | Read visible page text |
 | POST | `/click` | JSON body: `{"selector":"button"}` |
