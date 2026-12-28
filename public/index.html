@@ -95,6 +95,7 @@
   <p class="hint" data-i18n="securityHint">این نسخه آزمایشی است. سرویس را روی اینترنت عمومی منتشر نکنید؛ فقط از اتصال محلی یا شبکه خصوصی استفاده کنید.</p>
 </main>
 <script>
+  const $ = (id) => document.getElementById(id);
   let bearerToken = "";
   let currentLanguage = "fa";
   const translations = {
@@ -114,7 +115,6 @@
   $("language").addEventListener("click",()=>setLanguage(currentLanguage==="fa"?"en":"fa"));
 
   let screenshotUrl = "";
-  const $ = (id) => document.getElementById(id);
   const status = (message, good=false) => { $("status").textContent=message; $("status").style.color=good?"#86efac":"#fbbf24"; };
   const output = (value) => { $("output").textContent=typeof value==="string"?value:JSON.stringify(value,null,2); };
   async function api(path, options={}) {
