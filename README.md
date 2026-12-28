@@ -14,7 +14,8 @@ An open-source browser automation agent with two runtimes:
 - Keep a remote browser session alive between requests and close it after inactivity.
 - Serve the existing responsive Persian-English dashboard from Cloudflare Workers static assets.
 - Enforce a conservative daily browser-use budget in the Cloudflare runtime.
-- Validate destination URLs and DNS answers and block private/reserved IP destinations as defense in depth.
+- Validate destination URLs and DNS answers, reject IP-literal destinations, and apply Cloudflare Browser Run hostname guardrails to each browser session.
+- Restrict a browser session to the selected site's hostname family plus Cloudflare's curated `common-cdns` set; a top-level navigation to a different site rotates the browser session and starts a new allowlist.
 
 ## Cloudflare deployment (recommended hosted runtime)
 
@@ -78,6 +79,7 @@ All endpoints except `GET /health` and the dashboard require `Authorization: Bea
 |---|---|---|
 | GET | `/` or `/app` | Mobile dashboard |
 | GET | `/health` | Health check |
+| GET | `/session` | Verify the dashboard bearer token without launching a browser |
 | POST | `/mcp` | Stateless MCP Streamable HTTP (JSON-RPC) |
 | POST | `/navigate` | JSON: `{"url":"https://example.com"}` |
 | GET | `/text` | Read current page text |
@@ -120,7 +122,8 @@ The local HTTP API is started with `npm run start:http` after building. Docker i
 
 - Keep the bearer token private. Anyone holding it can control the browser session.
 - The Cloudflare deployment is a single-owner service, not a multi-user product. Do not share the token or expose it in client-side source code.
-- URL and DNS checks block local/private/reserved destinations. HTTP request routing is installed at the BrowserContext level so it also covers popup and newly created pages. The browser follows redirects natively, while the BrowserContext route validates each redirected request before it proceeds; cross-origin, scheme-changing, and non-GET/HEAD redirects are blocked. WebSocket destinations receive equivalent URL and public-DNS checks before the connection is allowed. Service Workers are disabled so page code cannot bypass request routing. These are defense-in-depth controls, not a substitute for independent security review or network-level egress enforcement.
+- Each Browser Run session is launched with Cloudflare hostname guardrails for the selected site and the curated `common-cdns` set. Redirects and WebSockets are further restricted to that site family. Changing to another top-level site creates a fresh browser session; cookies and login state do not carry across that change.
+- IP-literal URLs are rejected. URL parsing and DNS checks remain defense-in-depth; hostname guardrails are not IP pinning and must not be described as a complete network-level SSRF boundary. Keep this deployment private and single-owner until independent egress-security testing is complete.
 - Browser page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
 - Authentication to websites, purchases, submissions, downloads, and other consequential actions require explicit user consent.
 - Respect website terms, access controls, and applicable laws. This project is not intended to bypass CAPTCHAs, paywalls, or anti-bot protections.
