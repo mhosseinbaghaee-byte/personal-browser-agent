@@ -22,13 +22,6 @@ interface DurableObjectStorage {
 }
 interface DurableObjectState { storage: DurableObjectStorage }
 interface BrowserCommand { action: string; url?: string; selector?: string; text?: string; deltaY?: number; x?: number; y?: number }
-interface BrowserApiResponse { status(): number; headers(): Record<string, string> }
-interface BrowserRoute {
-  request(): { url(): string; method(): string };
-  fetch(options: { url: string; maxRedirects: number }): Promise<BrowserApiResponse>;
-  fulfill(options: { response: BrowserApiResponse }): Promise<void>;
-  abort(errorCode?: string): Promise<void>;
-}
 
 const DAILY_BROWSER_BUDGET_MS = 8 * 60 * 1000;
 const IDLE_TIMEOUT_MS = 45_000;
@@ -167,9 +160,11 @@ export class BrowserSession {
       this.context = await this.browser.newContext({ serviceWorkers: "block" });
       this.page = await this.context.newPage();
       await this.page.setViewportSize({ width: 390, height: 844 });
-      await this.page.route("**/*", async (route: BrowserRoute) => {
+      await this.page.route("**/*", async (route) => {
         try {
-          let current = validateUrl(route.request().url());
+          const initialUrl = route.request().url();
+          if (/^(data|blob|about):/i.test(initialUrl)) return route.continue();
+          let current = validateUrl(initialUrl);
           const method = route.request().method().toUpperCase();
           if (method !== "GET" && method !== "HEAD") {
             await assertPublicHost(current.hostname);
