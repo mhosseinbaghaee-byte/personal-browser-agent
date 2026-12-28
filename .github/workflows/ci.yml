@@ -38,3 +38,16 @@ jobs:
         run: npm audit --omit=dev
       - name: Build Docker image
         run: docker build -t personal-browser-agent:ci .
+      - name: Smoke test container and browser
+        run: |
+          TOKEN="ci-token-0123456789abcdef0123456789abcdef0123456789abcdef"
+          docker run -d --name pba-ci -p 127.0.0.1:3000:3000 -e BROWSER_AGENT_TOKEN="$TOKEN" personal-browser-agent:ci
+          trap 'docker rm -f pba-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/ | grep -q "مرورگر شخصی"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/text)" = "401"
+          curl -fsS -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"url":"https://example.com"}' http://127.0.0.1:3000/navigate
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/text | grep -q "Example Domain"
