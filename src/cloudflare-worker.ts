@@ -240,7 +240,7 @@ export class BrowserSession {
           const message = error instanceof Error ? error.message : String(error);
           const normalized = message.toLowerCase();
           const sessionIsGone =
-            /\\b404\\b/.test(normalized) ||
+            /\b404\b/.test(normalized) ||
             normalized.includes("session not found") ||
             normalized.includes("session expired") ||
             normalized.includes("unknown session") ||
@@ -393,7 +393,7 @@ export class BrowserSession {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Browser operation failed.";
       const normalized = message.toLowerCase();
-      const rateLimited = /\\b429\\b/.test(normalized) || normalized.includes("rate limit") || normalized.includes("too many requests");
+      const rateLimited = /\b429\b/.test(normalized) || normalized.includes("rate limit") || normalized.includes("too many requests");
       return json(
         { error: message, retryable: rateLimited, retryAfterSeconds: rateLimited ? 20 : undefined },
         rateLimited ? 429 : 502,
