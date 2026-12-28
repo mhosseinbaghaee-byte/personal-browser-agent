@@ -144,6 +144,7 @@ export class BrowserSession {
       });
     }
     if (!this.page || this.page.isClosed()) this.page = await this.browser.newPage();
+    await this.page.setViewportSize({ width: 390, height: 844 });
     return this.page;
   }
 
