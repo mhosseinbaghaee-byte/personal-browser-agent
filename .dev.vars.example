@@ -1,0 +1,2 @@
+# Copy this file to .dev.vars and replace the placeholder with a random secret.
+BROWSER_AGENT_TOKEN=replace-with-at-least-32-random-bytes
