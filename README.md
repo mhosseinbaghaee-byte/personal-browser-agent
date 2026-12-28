@@ -1,6 +1,6 @@
 # Personal Browser Agent
 
-An open-source browser automation agent with a local MCP interface, a token-authenticated HTTP API, and a Persian-first mobile dashboard for private, single-user deployments.
+An open-source browser automation agent with a local MCP interface, a token-authenticated HTTP API, and a bilingual Persian-English mobile dashboard for private, single-user deployments.
 
 **Status:** Early development (v0.1) · **License:** MIT · **Runtime:** Node.js 22+
 
@@ -11,7 +11,11 @@ An open-source browser automation agent with a local MCP interface, a token-auth
 - Expose the same browser session through MCP over stdio or a private HTTP API.
 - Keep one browser session alive for the lifetime of the server process.
 
-A Persian-first mobile dashboard, multi-user accounts, and a hosted public service are not implemented yet.
+Multi-user accounts and a hosted public service are not implemented yet.
+
+## Languages
+
+The initial dashboard supports **Persian (فارسی)** and **English**. These are the project's first two interface languages. As the project grows, we welcome community contributions for additional languages through pull requests. New languages will be considered and added incrementally, with translation quality and maintainability in mind.
 
 ## Architecture
 
@@ -110,7 +114,7 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 - [x] Docker container definition
 - [ ] Expanded SSRF protection and browser network isolation
 - [ ] Persistent remote browser runtime and deployment
-- [x] Responsive Persian-first mobile dashboard
+- [x] Responsive bilingual Persian-English mobile dashboard
 - [ ] User/session management and consent workflow
 - [ ] Social-page and product research workflows
 - [ ] End-to-end browser tests and release 0.1
