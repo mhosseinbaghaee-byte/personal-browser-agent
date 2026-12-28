@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
-  <title>مرورگر شخصی</title>
+  <title>مرورگر شخصی | Personal Browser</title>
   <style>
     :root{color-scheme:dark;font-family:Tahoma,Arial,sans-serif;background:#0b1120;color:#e5e7eb}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#17243a 0,#0b1120 55%);padding:22px 14px}
     main{max-width:760px;margin:auto}
     header{margin:8px 0 22px}
+    .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    #language{background:#263449;color:#e5e7eb;padding:9px 12px;font-size:12px}
     h1{font-size:25px;margin:0 0 8px;color:#f9fafb}
     .sub{color:#9ca3af;font-size:13px;line-height:1.9}
     .panel{background:#111827;border:1px solid #293449;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 10px 28px #0003}
@@ -36,81 +38,103 @@
 <body>
 <main>
   <header>
-    <h1>مرورگر شخصی</h1>
-    <div class="sub">کنترل مرورگر Playwright از طریق اتصال خصوصی. کلید دسترسی فقط تا زمان بازبودن همین صفحه در حافظه می‌ماند.</div>
+    <div class="topbar">
+      <div>
+        <h1 data-i18n="title">مرورگر شخصی</h1>
+        <div class="sub" data-i18n="subtitle">کنترل مرورگر Playwright از طریق اتصال خصوصی. کلید دسترسی فقط تا زمان بازبودن همین صفحه در حافظه می‌ماند.</div>
+      </div>
+      <button id="language" type="button" class="secondary">English</button>
+    </div>
   </header>
 
   <section class="panel">
-    <h2>اتصال امن</h2>
-    <label for="token">کلید دسترسی (Bearer Token)</label>
+    <h2 data-i18n="secure">اتصال امن</h2>
+    <label for="token" data-i18n="tokenLabel">کلید دسترسی (Bearer Token)</label>
     <div class="line">
-      <div><input id="token" type="password" autocomplete="off" placeholder="کلید ۶۴ کاراکتری را وارد کنید"></div>
-      <button id="connect">اتصال</button>
+      <div><input id="token" type="password" autocomplete="off" placeholder="کلید ۶۴ کاراکتری را وارد کنید" data-i18n-placeholder="tokenPlaceholder"></div>
+      <button id="connect" data-i18n="connect">اتصال</button>
     </div>
-    <div id="status" class="status">هنوز متصل نشده‌اید.</div>
+    <div id="status" class="status"><span data-i18n="notConnected">هنوز متصل نشده‌اید.</span></div>
   </section>
 
   <section class="panel">
-    <h2>مرور صفحه</h2>
-    <label for="url">نشانی وب‌سایت</label>
+    <h2 data-i18n="browse">مرور صفحه</h2>
+    <label for="url" data-i18n="urlLabel">نشانی وب‌سایت</label>
     <div class="line">
       <div><input id="url" type="url" dir="ltr" value="https://example.com" placeholder="https://example.com"></div>
-      <button id="navigate">باز کردن</button>
+      <button id="navigate" data-i18n="open">باز کردن</button>
     </div>
     <div class="actions">
-      <button class="secondary" id="read">خواندن متن صفحه</button>
-      <button class="secondary" id="screenshot">گرفتن تصویر صفحه</button>
-      <button class="secondary" id="up">رفتن به بالا</button>
-      <button class="secondary" id="down">پایین رفتن</button>
+      <button class="secondary" id="read" data-i18n="read">خواندن متن صفحه</button>
+      <button class="secondary" id="screenshot" data-i18n="screenshot">گرفتن تصویر صفحه</button>
+      <button class="secondary" id="up" data-i18n="scrollTop">رفتن به بالا</button>
+      <button class="secondary" id="down" data-i18n="scrollDown">پایین رفتن</button>
     </div>
-    <img id="shot" alt="تصویر صفحه مرورگر">
+    <img id="shot" alt="تصویر صفحه مرورگر" data-i18n-alt="screenshotAlt">
   </section>
 
   <section class="panel">
-    <h2>تعامل با صفحه</h2>
+    <h2 data-i18n="interact">تعامل با صفحه</h2>
     <label for="selector">CSS Selector</label>
     <div class="line">
       <div><input id="selector" dir="ltr" placeholder="button.submit"></div>
-      <button id="click">کلیک روی عنصر</button>
+      <button id="click" data-i18n="click">کلیک روی عنصر</button>
     </div>
-    <label for="value">متن برای ورود</label>
+    <label for="value" data-i18n="textToEnter">متن برای ورود</label>
     <div class="line">
-      <div><input id="value" placeholder="متن موردنظر"></div>
-      <button id="type">وارد کردن متن</button>
+      <div><input id="value" placeholder="متن موردنظر" data-i18n-placeholder="textPlaceholder"></div>
+      <button id="type" data-i18n="type">وارد کردن متن</button>
     </div>
-    <p class="hint">برای کلیک و ورود متن، ابتدا CSS Selector عنصر موردنظر را وارد کنید.</p>
+    <p class="hint" data-i18n="selectorHint">برای کلیک و ورود متن، ابتدا CSS Selector عنصر موردنظر را وارد کنید.</p>
   </section>
 
   <section class="panel">
-    <h2>خروجی مرورگر</h2>
-    <pre id="output">برای شروع، کلید دسترسی را وارد و اتصال را انتخاب کنید.</pre>
+    <h2 data-i18n="output">خروجی مرورگر</h2>
+    <pre id="output"><span data-i18n="startHint">برای شروع، کلید دسترسی را وارد و اتصال را انتخاب کنید.</span></pre>
   </section>
-  <p class="hint">این نسخه آزمایشی است. سرویس را روی اینترنت عمومی منتشر نکنید؛ فقط از اتصال محلی یا شبکه خصوصی استفاده کنید.</p>
+  <p class="hint" data-i18n="securityHint">این نسخه آزمایشی است. سرویس را روی اینترنت عمومی منتشر نکنید؛ فقط از اتصال محلی یا شبکه خصوصی استفاده کنید.</p>
 </main>
 <script>
   let bearerToken = "";
+  let currentLanguage = "fa";
+  const translations = {
+    fa: {title:"مرورگر شخصی",subtitle:"کنترل مرورگر Playwright از طریق اتصال خصوصی. کلید دسترسی فقط تا زمان بازبودن همین صفحه در حافظه می‌ماند.",secure:"اتصال امن",tokenLabel:"کلید دسترسی (Bearer Token)",tokenPlaceholder:"کلید دسترسی را وارد کنید",connect:"اتصال",notConnected:"هنوز متصل نشده‌اید.",browse:"مرور صفحه",urlLabel:"نشانی وب‌سایت",open:"باز کردن",read:"خواندن متن صفحه",screenshot:"گرفتن تصویر صفحه",scrollTop:"رفتن به بالا",scrollDown:"پایین رفتن",screenshotAlt:"تصویر صفحه مرورگر",interact:"تعامل با صفحه",click:"کلیک روی عنصر",textToEnter:"متن برای ورود",textPlaceholder:"متن موردنظر",type:"وارد کردن متن",selectorHint:"برای کلیک و ورود متن، ابتدا CSS Selector عنصر موردنظر را وارد کنید.",output:"خروجی مرورگر",startHint:"برای شروع، کلید دسترسی را وارد و اتصال را انتخاب کنید.",securityHint:"این نسخه آزمایشی است. سرویس را روی اینترنت عمومی منتشر نکنید؛ فقط از اتصال محلی یا شبکه خصوصی استفاده کنید.",connected:"اتصال برقرار شد؛ کلید فقط در حافظه صفحه نگهداری می‌شود.",success:"عملیات با موفقیت انجام شد.",error:"خطا در اجرای عملیات.",needToken:"ابتدا کلید دسترسی را وارد و متصل شوید.",badToken:"کلید باید حداقل ۳۲ بایت باشد.",imageReceived:"تصویر صفحه دریافت شد."},
+    en: {title:"Personal Browser",subtitle:"Control the Playwright browser through a private connection. Your access token stays in this page memory only while it is open.",secure:"Secure connection",tokenLabel:"Access token (Bearer Token)",tokenPlaceholder:"Enter your access token",connect:"Connect",notConnected:"Not connected yet.",browse:"Browse a page",urlLabel:"Website URL",open:"Open",read:"Read page text",screenshot:"Take screenshot",scrollTop:"Scroll to top",scrollDown:"Scroll down",screenshotAlt:"Browser page screenshot",interact:"Interact with page",click:"Click element",textToEnter:"Text to enter",textPlaceholder:"Enter text",type:"Type text",selectorHint:"Enter the element CSS Selector before clicking or typing.",output:"Browser output",startHint:"Enter your access token and select Connect to begin.",securityHint:"This is an experimental version. Do not expose the service to the public internet; use a local or private network only.",connected:"Connected. The token is stored in this page memory only.",success:"Operation completed successfully.",error:"Operation failed.",needToken:"Enter your access token and connect first.",badToken:"The token must contain at least 32 characters.",imageReceived:"Screenshot received."}
+  };
+  function t(key){return translations[currentLanguage][key] || key;}
+  function setLanguage(language){
+    currentLanguage=language;
+    document.documentElement.lang=language;
+    document.documentElement.dir=language==="fa"?"rtl":"ltr";
+    document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t(el.dataset.i18n)});
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{el.placeholder=t(el.dataset.i18nPlaceholder)});
+    document.querySelectorAll("[data-i18n-alt]").forEach(el=>{el.alt=t(el.dataset.i18nAlt)});
+    $("language").textContent=language==="fa"?"English":"فارسی";
+  }
+  $("language").addEventListener("click",()=>setLanguage(currentLanguage==="fa"?"en":"fa"));
+
   let screenshotUrl = "";
   const $ = (id) => document.getElementById(id);
   const status = (message, good=false) => { $("status").textContent=message; $("status").style.color=good?"#86efac":"#fbbf24"; };
   const output = (value) => { $("output").textContent=typeof value==="string"?value:JSON.stringify(value,null,2); };
   async function api(path, options={}) {
-    if(!bearerToken) throw new Error("ابتدا کلید دسترسی را وارد و متصل شوید.");
+    if(!bearerToken) throw new Error(t("needToken"));
     const response = await fetch(path,{...options,headers:{"Authorization":"Bearer "+bearerToken,...(options.headers||{})}});
     if(!response.ok){let detail;try{detail=await response.json()}catch{detail={error:response.statusText}}throw new Error(detail.error||"HTTP "+response.status)}
     return response;
   }
   async function action(buttonId, task) {
     const button=$(buttonId); button.disabled=true;
-    try{const result=await task(); if(result!==undefined) output(result); status("عملیات با موفقیت انجام شد.",true)}
-    catch(error){output(error.message);status("خطا در اجرای عملیات.")}
+    try{const result=await task(); if(result!==undefined) output(result); status(t("success"),true)}
+    catch(error){output(error.message);status(t("error"))}
     finally{button.disabled=false}
   }
   $("connect").addEventListener("click",()=>action("connect",async()=>{
     bearerToken=$("token").value.trim();
-    if(bearerToken.length<32){bearerToken="";throw new Error("کلید باید حداقل ۳۲ بایت باشد.")}
+    if(bearerToken.length<32){bearerToken="";throw new Error(t("badToken"))}
     const response=await api("/text");
     const data=await response.json();
-    status("اتصال برقرار شد؛ کلید فقط در حافظه صفحه نگهداری می‌شود.",true);
+    status(t("connected"),true);
     return data.text||"اتصال برقرار شد.";
   }));
   $("navigate").addEventListener("click",()=>action("navigate",async()=>{
@@ -124,7 +148,7 @@
     const response=await api("/screenshot");const blob=await response.blob();
     if(screenshotUrl)URL.revokeObjectURL(screenshotUrl);
     screenshotUrl=URL.createObjectURL(blob);$("shot").src=screenshotUrl;$("shot").style.display="block";
-    return "تصویر صفحه دریافت شد.";
+    return t("imageReceived");
   }));
   $("up").addEventListener("click",()=>action("up",async()=>{
     const response=await api("/scroll",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({deltaY:-1500})});return (await response.json()).result;
@@ -138,6 +162,7 @@
   $("type").addEventListener("click",()=>action("type",async()=>{
     const response=await api("/type",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({selector:$("selector").value.trim(),text:$("value").value})});return (await response.json()).result;
   }));
+  setLanguage("fa");
 </script>
 </body>
 </html>
