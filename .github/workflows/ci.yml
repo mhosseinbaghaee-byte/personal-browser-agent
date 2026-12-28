@@ -57,3 +57,6 @@ jobs:
           MCP_SESSION=$(awk 'tolower($1) == "mcp-session-id:" {gsub("\r", "", $2); print $2}' /tmp/pba-mcp-headers)
           test -n "$MCP_SESSION"
           curl -fsS -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $MCP_SESSION" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' http://127.0.0.1:3000/mcp | grep -q "browser_navigate"
+          curl -fsS -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $MCP_SESSION" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"browser_navigate","arguments":{"url":"https://example.com"}}}' http://127.0.0.1:3000/mcp -o /tmp/pba-mcp-call.json
+          grep -q "Example Domain" /tmp/pba-mcp-call.json
+          curl -fsS -X DELETE -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $MCP_SESSION" -H "Accept: application/json, text/event-stream" http://127.0.0.1:3000/mcp
