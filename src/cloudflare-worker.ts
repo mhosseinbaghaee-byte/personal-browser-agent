@@ -77,6 +77,20 @@ function isPublicIPv6(ip: string): boolean {
   }
   return true;
 }
+const GUARDED_PLATFORM_ROOTS = [
+  "instagram.com", "cdninstagram.com", "facebook.com", "fbcdn.net", "fbsbx.com",
+  "youtube.com", "youtube-nocookie.com", "google.com", "googlevideo.com", "ytimg.com",
+  "gstatic.com", "googleusercontent.com", "googleapis.com", "ggpht.com", "youtu.be",
+  "tiktok.com", "tiktokcdn.com", "tiktokv.com", "byteoversea.com",
+  "reddit.com", "redd.it", "redditmedia.com", "redditstatic.com",
+  "x.com", "twitter.com", "twimg.com", "t.co",
+  "linkedin.com", "licdn.com", "pinterest.com", "pinimg.com",
+  "twitch.tv", "ttvnw.net"
+];
+function browserGuardrailDomain(hostname: string): string {
+  const host = hostname.replace(/^\\[|\\]$/g, "").toLowerCase();
+  return GUARDED_PLATFORM_ROOTS.find((root) => host === root || host.endsWith("." + root)) ?? host;
+}
 function validateUrl(raw: string): URL {
   let u: URL;
   try { u = new URL(raw); } catch { throw new Error("Invalid URL."); }
@@ -147,6 +161,7 @@ export class BrowserSession {
   private browser?: BrowserInstance;
   private context?: BrowserContext;
   private page?: BrowserPage;
+  private allowedDomain?: string;
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private state: DurableObjectState, private env: Env) {}
 
@@ -156,9 +171,32 @@ export class BrowserSession {
     return run;
   }
 
-  private async getPage(): Promise<BrowserPage> {
-    if (!this.browser || !this.browser.isConnected()) {
-      this.browser = await launch(this.env.BROWSER, { keep_alive: IDLE_TIMEOUT_MS });
+  private async closeCurrentBrowser(): Promise<void> {
+    if (this.context) await this.context.close().catch(() => undefined);
+    if (this.browser?.isConnected()) await this.browser.close().catch(() => undefined);
+    this.context = undefined;
+    this.browser = undefined;
+    this.page = undefined;
+  }
+
+  private async getPage(requestedHost?: string): Promise<BrowserPage> {
+    const storedDomain = await this.state.storage.get<string>("allowedDomain");
+    const nextDomain = requestedHost ? browserGuardrailDomain(requestedHost) : this.allowedDomain ?? storedDomain;
+    if (!nextDomain) throw new Error("Open a website first.");
+    if (this.allowedDomain && this.allowedDomain !== nextDomain) await this.closeCurrentBrowser();
+    if (this.browser && !this.browser.isConnected()) await this.closeCurrentBrowser();
+
+    this.allowedDomain = nextDomain;
+    await this.state.storage.put("allowedDomain", nextDomain);
+
+    if (!this.browser) {
+      this.browser = await launch(this.env.BROWSER, {
+        keep_alive: IDLE_TIMEOUT_MS,
+        guardrails: {
+          allowedDomains: [nextDomain, "*." + nextDomain],
+          allowedDomainSets: ["common-cdns"]
+        }
+      } as never);
       this.context = await this.browser.newContext({ serviceWorkers: "block" });
       this.page = await this.context.newPage();
       await this.page.setViewportSize({ width: 390, height: 844 });
@@ -188,9 +226,7 @@ export class BrowserSession {
       await this.context.routeWebSocket("**/*", async (socket: BrowserSocketRoute) => {
         try {
           const socketUrl = new URL(socket.url());
-          if (socketUrl.protocol !== "ws:" && socketUrl.protocol !== "wss:") {
-            throw new Error("Unsupported WebSocket protocol.");
-          }
+          if (socketUrl.protocol !== "ws:" && socketUrl.protocol !== "wss:") throw new Error("Unsupported WebSocket protocol.");
           const destination = new URL(socketUrl.toString());
           destination.protocol = socketUrl.protocol === "wss:" ? "https:" : "http:";
           const validated = validateUrl(destination.toString());
@@ -201,7 +237,7 @@ export class BrowserSession {
         }
       });
     }
-    if (!this.context) this.context = await this.browser.newContext({ serviceWorkers: "block" });
+    if (!this.context) this.context = await this.browser!.newContext({ serviceWorkers: "block" });
     if (!this.page || this.page.isClosed()) this.page = await this.context.newPage();
     await this.page.setViewportSize({ width: 390, height: 844 });
     return this.page;
@@ -222,7 +258,8 @@ export class BrowserSession {
     const started = Date.now();
     await this.state.storage.setAlarm(Date.now() + IDLE_TIMEOUT_MS);
     try {
-      const page = await this.getPage();
+      const requestedHost = command.action === "navigate" && command.url ? validateUrl(command.url).hostname : undefined;
+      const page = await this.getPage(requestedHost);
       let result: unknown;
       switch (command.action) {
         case "navigate": {
@@ -279,11 +316,12 @@ export class BrowserSession {
   }
 
   async alarm(): Promise<void> {
-    if (this.context) await this.context.close().catch(() => undefined);
-    if (this.browser?.isConnected()) await this.browser.close();
-    this.context = undefined;
-    this.browser = undefined;
-    this.page = undefined;
+    const usage = await this.state.storage.get<{ day: string; usedMs: number; lastUsed: number }>("usage");
+    if (usage && usage.day === new Date().toISOString().slice(0, 10)) {
+      const idle = Math.min(Math.max(0, Date.now() - usage.lastUsed), IDLE_TIMEOUT_MS);
+      await this.state.storage.put("usage", { ...usage, usedMs: Math.min(DAILY_BROWSER_BUDGET_MS, usage.usedMs + idle), lastUsed: Date.now() });
+    }
+    await this.closeCurrentBrowser();
   }
 }
 
