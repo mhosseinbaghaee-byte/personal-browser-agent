@@ -241,10 +241,11 @@ async function callBrowser(env: Env, body: Record<string, unknown>): Promise<Res
 }
 async function mcp(request: Request, env: Env): Promise<Response> {
   const payload = await readJson(request);
-  if (payload.jsonrpc !== "2.0" || !("id" in payload) || typeof payload.method !== "string") return json({ jsonrpc: "2.0", id: payload.id ?? null, error: { code: -32600, message: "Invalid JSON-RPC request." } }, 400);
+  if (payload.jsonrpc !== "2.0" || typeof payload.method !== "string") return json({ jsonrpc: "2.0", id: payload.id ?? null, error: { code: -32600, message: "Invalid JSON-RPC request." } }, 400);
+  if (payload.method === "notifications/initialized") return new Response(null, { status: 202 });
+  if (!("id" in payload)) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request id is required." } }, 400);
   const id = payload.id;
   if (payload.method === "initialize") return json({ jsonrpc: "2.0", id, result: { protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "personal-browser-agent", version: "0.2.0" } } });
-  if (payload.method === "notifications/initialized") return new Response(null, { status: 202 });
   if (payload.method === "ping") return json({ jsonrpc: "2.0", id, result: {} });
   if (payload.method === "tools/list") return json({ jsonrpc: "2.0", id, result: { tools: toolList() } });
   if (payload.method === "tools/call") {
