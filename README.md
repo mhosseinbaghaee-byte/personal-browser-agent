@@ -58,7 +58,7 @@ Wrangler prompts for the secret. Use the same value in the dashboard when connec
 
 - The application blocks new browser work after an **8-minute daily budget** (UTC) as a safety margin.
 - Browser sessions are closed after approximately 45 seconds of inactivity.
-- Cloudflare's published Browser Run Free allowance is 10 browser minutes per day; the application-level limit is intentionally lower. Actual metering and plan availability are controlled by Cloudflare. See [Browser Run pricing](https://developers.cloudflare.com/browser-run/platform/pricing/).
+- Cloudflare's published Browser Run Free allowance is 10 browser minutes per day; the application-level limit is intentionally lower. Actual metering and plan availability are controlled by Cloudflare. See [Browser Run pricing](https://developers.cloudflare.com/browser-run/pricing/).
 - Workers Free currently includes 100,000 requests per day and 10 ms CPU time per request. Browser execution is provided by Browser Run, not by the Worker's CPU allowance. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - Do not upgrade to a paid plan or enable paid services without reviewing the account's billing settings. No paid resources are provisioned by this repository.
 
