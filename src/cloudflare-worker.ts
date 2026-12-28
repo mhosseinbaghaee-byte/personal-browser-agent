@@ -3,7 +3,7 @@ type BrowserInstance = Awaited<ReturnType<typeof launch>>;
 type BrowserContext = Awaited<ReturnType<BrowserInstance["newContext"]>>;
 type BrowserPage = Awaited<ReturnType<BrowserContext["newPage"]>>;
 type BrowserRoute = Parameters<Parameters<BrowserPage["route"]>[1]>[0];
-type BrowserSocketRoute = import("@cloudflare/playwright").WebSocketRoute;
+type BrowserSocketRoute = Parameters<Parameters<BrowserContext["routeWebSocket"]>[1]>[0];
 
 interface Env {
   BROWSER: Parameters<typeof launch>[0];
