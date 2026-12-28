@@ -161,6 +161,7 @@ export class BrowserSession {
     } catch { return json({ error: "Invalid JSON request." }, 400); }
 
     const started = Date.now();
+    await this.state.storage.setAlarm(Date.now() + IDLE_TIMEOUT_MS);
     try {
       const page = await this.getPage();
       let result: unknown;
@@ -250,7 +251,7 @@ async function mcp(request: Request, env: Env): Promise<Response> {
   if (payload.method === "notifications/initialized") return new Response(null, { status: 202, headers: { "MCP-Protocol-Version": "2025-03-26" } });
   if (!("id" in payload)) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request id is required." } }, 400);
   const id = payload.id;
-  if (payload.method === "initialize") return new Response(JSON.stringify({ jsonrpc: "2.0", id, result: { protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "personal-browser-agent", version: "0.2.0" } } }), { headers: { "content-type": "application/json; charset=utf-8", "MCP-Protocol-Version": "2025-03-26", "cache-control": "no-store" } });
+  if (payload.method === "initialize") return new Response(JSON.stringify({ jsonrpc: "2.0", id, result: { protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "personal-browser-agent", version: "0.1.0" } } }), { headers: { "content-type": "application/json; charset=utf-8", "MCP-Protocol-Version": "2025-03-26", "cache-control": "no-store" } });
   if (payload.method === "ping") return json({ jsonrpc: "2.0", id, result: {} });
   if (payload.method === "tools/list") return json({ jsonrpc: "2.0", id, result: { tools: toolList() } });
   if (payload.method === "tools/call") {
@@ -274,7 +275,7 @@ async function mcp(request: Request, env: Env): Promise<Response> {
     if (params?.name === "browser_screenshot") {
       const bytes = new Uint8Array(await result.arrayBuffer());
       let binary = "";
-      for (const byte of bytes) binary += String.fromCharCode(byte);
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
       return json({ jsonrpc: "2.0", id, result: { content: [{ type: "image", data: btoa(binary), mimeType: "image/png" }] } });
     }
     const data = await result.json() as Record<string, unknown>;
