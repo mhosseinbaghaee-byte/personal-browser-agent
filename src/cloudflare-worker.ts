@@ -21,6 +21,7 @@ interface DurableObjectStorage {
 }
 interface DurableObjectState { storage: DurableObjectStorage }
 interface BrowserCommand { action: string; url?: string; selector?: string; text?: string; deltaY?: number }
+interface BrowserRoute { request(): { url(): string }; continue(): Promise<void>; abort(errorCode?: string): Promise<void> }
 
 const DAILY_BROWSER_BUDGET_MS = 8 * 60 * 1000;
 const IDLE_TIMEOUT_MS = 45_000;
@@ -130,7 +131,7 @@ export class BrowserSession {
       this.browser = await launch(this.env.BROWSER, { keep_alive: IDLE_TIMEOUT_MS });
       this.page = await this.browser.newPage();
       await this.page.setViewportSize({ width: 1365, height: 900 });
-      await this.page.route("**/*", async (route) => {
+      await this.page.route("**/*", async (route: BrowserRoute) => {
         try {
           const requestUrl = route.request().url();
           if (/^(data|blob|about):/i.test(requestUrl)) return route.continue();
