@@ -1,4 +1,6 @@
-import { launch, type Browser, type Page } from "@cloudflare/playwright";
+import { launch } from "@cloudflare/playwright";
+type BrowserInstance = Awaited<ReturnType<typeof launch>>;
+type BrowserPage = Awaited<ReturnType<BrowserInstance["newPage"]>>;
 
 interface Env {
   BROWSER: Parameters<typeof launch>[0];
@@ -112,8 +114,8 @@ async function assertPublicHost(hostname: string): Promise<void> {
 }
 
 export class BrowserSession {
-  private browser?: Browser;
-  private page?: Page;
+  private browser?: BrowserInstance;
+  private page?: BrowserPage;
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private state: DurableObjectState, private env: Env) {}
 
@@ -123,7 +125,7 @@ export class BrowserSession {
     return run;
   }
 
-  private async getPage(): Promise<Page> {
+  private async getPage(): Promise<BrowserPage> {
     if (!this.browser || !this.browser.isConnected()) {
       this.browser = await launch(this.env.BROWSER, { keep_alive: IDLE_TIMEOUT_MS });
       this.page = await this.browser.newPage();
