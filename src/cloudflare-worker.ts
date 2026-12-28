@@ -2,6 +2,7 @@ import { launch } from "@cloudflare/playwright";
 type BrowserInstance = Awaited<ReturnType<typeof launch>>;
 type BrowserContext = Awaited<ReturnType<BrowserInstance["newContext"]>>;
 type BrowserPage = Awaited<ReturnType<BrowserContext["newPage"]>>;
+type BrowserRoute = Parameters<Parameters<BrowserPage["route"]>[1]>[0];
 
 interface Env {
   BROWSER: Parameters<typeof launch>[0];
@@ -160,7 +161,7 @@ export class BrowserSession {
       this.context = await this.browser.newContext({ serviceWorkers: "block" });
       this.page = await this.context.newPage();
       await this.page.setViewportSize({ width: 390, height: 844 });
-      await this.page.route("**/*", async (route) => {
+      await this.page.route("**/*", async (route: BrowserRoute) => {
         try {
           const initialUrl = route.request().url();
           if (/^(data|blob|about):/i.test(initialUrl)) return route.continue();
