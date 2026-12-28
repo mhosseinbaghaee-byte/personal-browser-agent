@@ -1,89 +1,100 @@
 # Personal Browser Agent
 
-An open-source browser automation agent with a local MCP interface, a token-authenticated HTTP API, and a bilingual Persian-English mobile dashboard for private, single-user deployments.
+An open-source browser automation agent with two runtimes:
 
-**Status:** Early development (v0.1) · **License:** MIT · **Runtime:** Node.js 22+
+- **Local runtime:** Node.js + Playwright, Docker, and MCP over stdio / Streamable HTTP.
+- **Cloudflare runtime:** Workers + Browser Run + a SQLite-backed Durable Object, with a Persian-English mobile dashboard and an authenticated stateless MCP HTTP endpoint.
 
-## Current capabilities
+**Status:** Early development · **License:** MIT
 
-- Navigate to public HTTP(S) pages and read visible text.
-- Click, fill inputs, scroll, and capture screenshots with Playwright.
-- Expose the same browser session through local MCP stdio, an authenticated Streamable HTTP MCP endpoint (`/mcp`), or the private browser HTTP API.
-- Keep one browser session alive for the lifetime of the server process.
+## Features
 
-Multi-user accounts and a hosted public service are not implemented yet.
+- Navigate to public HTTP(S) pages, read visible text, click, type, scroll, and capture screenshots.
+- Use the same six browser tools through local MCP or the Cloudflare MCP endpoint.
+- Keep a remote browser session alive between requests and close it after inactivity.
+- Serve the existing responsive Persian-English dashboard from Cloudflare Workers static assets.
+- Enforce a conservative daily browser-use budget in the Cloudflare runtime.
+- Validate destination URLs and DNS answers and block private/reserved IP destinations as defense in depth.
 
-## Languages
+## Cloudflare deployment (recommended hosted runtime)
 
-The initial dashboard supports **Persian (فارسی)** and **English**. These are the project's first two interface languages. As the project grows, we welcome community contributions for additional languages through pull requests. New languages will be considered and added incrementally, with translation quality and maintainability in mind.
+The Cloudflare runtime is implemented separately in `src/cloudflare-worker.ts`; the original local runtime remains intact.
 
-## Architecture
+### Requirements
 
-```text
-ChatGPT / MCP client ── MCP stdio ──┐
-                                    ├── Node.js process ── Playwright ── Public websites
-Private mobile client ── HTTP API ──┘
-```
+- A Cloudflare account with **Browser Run** enabled.
+- Node.js 22+.
+- A Cloudflare API token for Wrangler deployment.
+- A separate random bearer secret for the application.
 
-The HTTP runtime is designed for a persistent container. Short-lived serverless functions are not suitable for keeping browser sessions alive.
+The configuration uses the Browser Run browser binding and a SQLite-backed Durable Object. It does not require an Oracle VM, a Docker host, an R2 bucket, or a paid Cloudflare Workers plan.
 
-## Requirements
-
-- Node.js 22 or newer
-- npm
-- Chromium and its system dependencies (installed by Playwright)
-
-## Local MCP server
+### Configure and run
 
 ```bash
 npm install
-npx playwright install chromium
-npm run build
-npm start
+npx wrangler login
+# Create a strong random secret locally; do not commit it.
+openssl rand -hex 32
+# For local development, create .dev.vars containing:
+# BROWSER_AGENT_TOKEN=<the-generated-secret>
+npm run cf:dev
 ```
 
-Configure your MCP client to launch `node` with `dist/index.js`, using this repository as the working directory.
+Open the local Wrangler URL, enter the same bearer token in the dashboard, and test navigation and page actions. The Browser binding is configured as a remote binding, so browser automation uses Cloudflare Browser Run rather than a local Chromium installation.
 
-## Private HTTP API
-
-Set a random secret of at least 32 bytes before starting the API:
+### Deploy
 
 ```bash
-export BROWSER_AGENT_TOKEN="$(openssl rand -hex 32)"
-npm install
-npx playwright install chromium
-npm run build
-npm run start:http
+npx wrangler secret put BROWSER_AGENT_TOKEN
+npm run cf:deploy
 ```
 
-The dashboard is available at `http://localhost:3000/`. The API listens on port 3000 by default. Every API route except `GET /health` and the dashboard page requires `Authorization: Bearer <BROWSER_AGENT_TOKEN>`. The dashboard keeps the token in page memory only. If a separate browser-based client needs cross-origin access, set `ALLOWED_ORIGIN` to that exact origin; otherwise leave it unset.
+Wrangler prompts for the secret. Use the same value in the dashboard when connecting. The deployed dashboard and API are available on the Worker `workers.dev` hostname unless a custom domain is configured.
+
+**No deployment is performed automatically by CI.** CI only bundles the Worker in dry-run mode. Deployment requires the repository owner to authenticate Wrangler and explicitly run the deploy command.
+
+### Free-tier guardrails
+
+- The application blocks new browser work after an **8-minute daily budget** (UTC) as a safety margin.
+- Browser sessions are closed after approximately 45 seconds of inactivity.
+- Cloudflare's published Browser Run Free allowance is 10 browser minutes per day; the application-level limit is intentionally lower. Actual metering and plan availability are controlled by Cloudflare. See [Browser Run pricing](https://developers.cloudflare.com/browser-run/platform/pricing/).
+- Workers Free currently includes 100,000 requests per day and 10 ms CPU time per request. Browser execution is provided by Browser Run, not by the Worker's CPU allowance. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+- Do not upgrade to a paid plan or enable paid services without reviewing the account's billing settings. No paid resources are provisioned by this repository.
+
+The eight-minute guard is a conservative application limit, not a billing guarantee. Check Cloudflare's usage dashboard before sustained use.
+
+## Cloudflare endpoints
+
+All endpoints except `GET /health` and the dashboard require `Authorization: Bearer <BROWSER_AGENT_TOKEN>`.
 
 | Method | Route | Purpose |
 |---|---|---|
-| GET | `/health` | Basic process health |
-| POST / GET / DELETE | `/mcp` | Authenticated Streamable HTTP MCP transport (session-based) |
-| POST | `/navigate` | JSON body: `{"url":"https://example.com"}` |
-| GET | `/text` | Read visible page text |
-| POST | `/click` | JSON body: `{"selector":"button"}` |
-| POST | `/type` | JSON body: `{"selector":"input","text":"hello"}` |
-| POST | `/scroll` | JSON body: `{"deltaY":700}` |
-| GET | `/screenshot` | Return current screenshot as PNG |
+| GET | `/` or `/app` | Mobile dashboard |
+| GET | `/health` | Health check |
+| POST | `/mcp` | Stateless MCP Streamable HTTP (JSON-RPC) |
+| POST | `/navigate` | JSON: `{"url":"https://example.com"}` |
+| GET | `/text` | Read current page text |
+| POST | `/click` | JSON: `{"selector":"button"}` |
+| POST | `/type` | JSON: `{"selector":"input","text":"hello"}` |
+| POST | `/scroll` | JSON: `{"deltaY":700}` |
+| GET | `/screenshot` | Current screenshot as PNG |
 
-## Docker
+MCP clients should use the Worker URL ending in `/mcp` and the bearer token as the HTTP authorization header. The endpoint is stateless: clients send `initialize`, `tools/list`, and `tools/call` JSON-RPC requests over POST.
 
-Build the image:
+## Local runtime
 
-```bash
-docker build -t personal-browser-agent .
-```
-
-Run it bound to localhost only:
+The local Node.js / Playwright runtime remains available:
 
 ```bash
-docker run --rm -p 127.0.0.1:3000:3000 \
-  -e BROWSER_AGENT_TOKEN="$(openssl rand -hex 32)" \
-  personal-browser-agent
+cp .env.example .env
+# Set BROWSER_AGENT_TOKEN to a random secret of at least 32 bytes.
+npm install
+npx playwright install chromium
+npm run dev
 ```
+
+The local HTTP API is started with `npm run start:http` after building. Docker instructions and the local MCP stdio interface remain supported.
 
 ## Initial MCP tools
 
@@ -98,29 +109,30 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 
 ## Security boundaries
 
-- **Do not expose the HTTP API or MCP server directly to the public internet.** The HTTP token is a single shared secret, not multi-user authentication.
-- Bind Docker to localhost as shown. For remote use, put it behind a properly configured TLS reverse proxy and private network.
-- The browser validates public HTTP(S) destinations, resolves hostnames, rejects non-public IP ranges (including IPv6), and re-checks browser requests so redirects and page subresources are filtered too.
-- These checks are defense-in-depth, not a network sandbox. DNS time-of-check/time-of-use behavior and browser/runtime edge cases remain; enforce outbound network policy at the host or proxy layer and complete security testing before any public or multi-user deployment.
-- Do not add passwords, API keys, cookies, browser profiles, or session data to Git.
-- Authentication to websites, purchases, submissions, downloads, and other consequential actions require a separate explicit-consent design.
-- Page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
+- Keep the bearer token private. Anyone holding it can control the browser session.
+- The Cloudflare deployment is a single-owner service, not a multi-user product. Do not share the token or expose it in client-side source code.
+- URL and DNS checks block local/private/reserved destinations and re-check browser subrequests. These are defense-in-depth controls, not a substitute for independent security review or network-level egress enforcement.
+- Browser page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
+- Authentication to websites, purchases, submissions, downloads, and other consequential actions require explicit user consent.
 - Respect website terms, access controls, and applicable laws. This project is not intended to bypass CAPTCHAs, paywalls, or anti-bot protections.
+
+## Languages
+
+The dashboard initially supports Persian and English. Additional languages can be proposed through community pull requests.
 
 ## Roadmap
 
 - [x] Public repository and MIT license
-- [x] Initial MCP + Playwright implementation
-- [x] Token-authenticated private HTTP API
-- [x] Initial URL-validation unit tests and CI typecheck/build
-- [x] Docker container definition
-- [x] Initial SSRF filtering, DNS checks, and per-request redirect/resource guards
-- [ ] Network-level egress isolation and DNS-rebinding-resistant enforcement
-- [ ] Persistent remote browser runtime and deployment
-- [x] Responsive bilingual Persian-English mobile dashboard
-- [ ] User/session management and consent workflow
-- [ ] Social-page and product research workflows
-- [ ] End-to-end browser tests and release 0.1
+- [x] Local MCP + Playwright implementation
+- [x] Token-authenticated local HTTP API and dashboard
+- [x] Initial SSRF filtering and browser interaction tests
+- [x] Cloudflare Workers + Browser Run runtime
+- [x] SQLite-backed Durable Object browser session
+- [x] Stateless MCP HTTP endpoint on Cloudflare
+- [x] Daily browser-use guardrail and idle session cleanup
+- [ ] Cloudflare account deployment and live mobile verification
+- [ ] External security review, including SSRF and session-isolation testing
+- [ ] Multi-user authentication and consent workflow
 
 ## Contributing
 
