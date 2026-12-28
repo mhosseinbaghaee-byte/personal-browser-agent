@@ -83,6 +83,7 @@
   <div class="menu" id="menu">
     <button id="toggle-keyboard">⌨️ نمایش کادر تایپ</button>
     <button id="read-page">خواندن متن صفحه</button>
+    <button id="live-view">مشاهده زنده مرورگر</button>
     <button id="disconnect">قطع اتصال</button>
     <button id="switch-language">English / فارسی</button>
   </div>
@@ -116,8 +117,8 @@
   let busy = false;
   const $ = (id) => document.getElementById(id);
   const translations = {
-    fa: {title:"مرورگر شخصی",placeholder:"جست‌وجو یا وارد کردن نشانی",ready:"مرورگر آمادهٔ اتصال است",connected:"اتصال برقرار است",connecting:"در حال اتصال…",loading:"در حال اجرا…",typePlaceholder:"متن یا رمز را در صفحهٔ باز وارد کن",send:"ارسال",needToken:"ابتدا اتصال را برقرار کن.",badToken:"کلید دسترسی معتبر نیست.",connectedMsg:"اتصال برقرار شد.",failed:"عملیات ناموفق بود.",sent:"متن به صفحه وارد شد.",disconnected:"اتصال قطع شد.",read:"متن صفحه دریافت شد.",emptyDescription:"نشانی یک وب‌سایت را در نوار بالا وارد کن.",connectDescription:"برای اتصال به مرورگر ابری، کلید خصوصی را وارد کن. کلید فقط در حافظهٔ همین صفحه نگهداری می‌شود.",tokenLabel:"کلید دسترسی",connectButton:"اتصال امن",keyboardMenu:"⌨️ نمایش کادر تایپ",readMenu:"خواندن متن صفحه",disconnectMenu:"قطع اتصال",languageMenu:"English / فارسی",back:"بازگشت",forward:"جلو",reload:"بازخوانی",go:"باز کردن",keyboard:"کیبورد",tabs:"تعداد زبانه",menu:"منو"},
-    en: {title:"Personal Browser",placeholder:"Search or enter address",ready:"Browser ready to connect",connected:"Connected",connecting:"Connecting…",loading:"Working…",typePlaceholder:"Type text or a password into the open webpage",send:"Send",needToken:"Connect first.",badToken:"Invalid access token.",connectedMsg:"Connected.",failed:"Operation failed.",sent:"Text entered into the page.",disconnected:"Disconnected.",read:"Page text received.",emptyDescription:"Enter a website address in the bar above.",connectDescription:"Enter your private key to connect to the cloud browser. The key stays in this page's memory only.",tokenLabel:"Access key",connectButton:"Connect securely",keyboardMenu:"⌨️ Show typing field",readMenu:"Read page text",disconnectMenu:"Disconnect",languageMenu:"فارسی / English",back:"Back",forward:"Forward",reload:"Reload",go:"Go",keyboard:"Keyboard",tabs:"Tabs",menu:"Menu"}
+    fa: {title:"مرورگر شخصی",placeholder:"جست‌وجو یا وارد کردن نشانی",ready:"مرورگر آمادهٔ اتصال است",connected:"اتصال برقرار است",connecting:"در حال اتصال…",loading:"در حال اجرا…",typePlaceholder:"متن یا رمز را در صفحهٔ باز وارد کن",send:"ارسال",needToken:"ابتدا اتصال را برقرار کن.",badToken:"کلید دسترسی معتبر نیست.",connectedMsg:"اتصال برقرار شد.",failed:"عملیات ناموفق بود.",sent:"متن به صفحه وارد شد.",disconnected:"اتصال قطع شد.",read:"متن صفحه دریافت شد.",emptyDescription:"نشانی یک وب‌سایت را در نوار بالا وارد کن.",connectDescription:"برای اتصال به مرورگر ابری، کلید خصوصی را وارد کن. کلید فقط در حافظهٔ همین صفحه نگهداری می‌شود.",tokenLabel:"کلید دسترسی",connectButton:"اتصال امن",keyboardMenu:"⌨️ نمایش کادر تایپ",readMenu:"خواندن متن صفحه",liveViewMenu:"مشاهده زنده مرورگر",disconnectMenu:"قطع اتصال",languageMenu:"English / فارسی",back:"بازگشت",forward:"جلو",reload:"بازخوانی",go:"باز کردن",keyboard:"کیبورد",tabs:"تعداد زبانه",menu:"منو"},
+    en: {title:"Personal Browser",placeholder:"Search or enter address",ready:"Browser ready to connect",connected:"Connected",connecting:"Connecting…",loading:"Working…",typePlaceholder:"Type text or a password into the open webpage",send:"Send",needToken:"Connect first.",badToken:"Invalid access token.",connectedMsg:"Connected.",failed:"Operation failed.",sent:"Text entered into the page.",disconnected:"Disconnected.",read:"Page text received.",emptyDescription:"Enter a website address in the bar above.",connectDescription:"Enter your private key to connect to the cloud browser. The key stays in this page's memory only.",tokenLabel:"Access key",connectButton:"Connect securely",keyboardMenu:"⌨️ Show typing field",readMenu:"Read page text",liveViewMenu:"Open live browser view",disconnectMenu:"Disconnect",languageMenu:"فارسی / English",back:"Back",forward:"Forward",reload:"Reload",go:"Go",keyboard:"Keyboard",tabs:"Tabs",menu:"Menu"}
   };
   const t = (key) => translations[currentLanguage][key] || key;
   const showStatus = (message, error=false) => {
@@ -264,6 +265,7 @@
     $("connect").textContent = t("connectButton");
     $("toggle-keyboard").textContent = t("keyboardMenu");
     $("read-page").textContent = t("readMenu");
+    $("live-view").textContent = t("liveViewMenu");
     $("disconnect").textContent = t("disconnectMenu");
     $("switch-language").textContent = t("languageMenu");
     $("loading").textContent = t("loading");
@@ -290,6 +292,24 @@
   $("page-text").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); sendText(); } });
   $("menu-button").addEventListener("click", () => $("menu").style.display = $("menu").style.display === "block" ? "none" : "block");
   $("read-page").addEventListener("click", async () => { $("menu").style.display="none"; try { const r=await api("/text"); const d=await r.json(); showStatus(t("read")); } catch(e) { showStatus(e.message,true); } });
+  $("live-view").addEventListener("click", async () => {
+    $("menu").style.display = "none";
+    const popup = window.open("about:blank", "_blank");
+    try {
+      const response = await api("/live-view");
+      const data = await response.json();
+      if (!data.url) throw new Error("Live View URL was not returned.");
+      if (popup) {
+        popup.opener = null;
+        popup.location.replace(data.url);
+      } else {
+        window.location.assign(data.url);
+      }
+    } catch (error) {
+      if (popup) popup.close();
+      showStatus(error.message || t("failed"), true);
+    }
+  });
   $("disconnect").addEventListener("click", () => { bearerToken=""; $("connect-panel").style.display="flex"; $("menu").style.display="none"; $("connection-label").textContent=t("ready"); $("connection-dot").style.background="#fdd663"; $("page-shot").style.display="none"; $("empty").style.display="block"; $("address").value=""; if(screenshotUrl){URL.revokeObjectURL(screenshotUrl);screenshotUrl="";} showStatus(t("disconnected")); });
   $("switch-language").addEventListener("click", () => { $("menu").style.display="none"; setLanguage(currentLanguage === "fa" ? "en" : "fa"); });
   $("language").addEventListener("click", () => setLanguage(currentLanguage === "fa" ? "en" : "fa"));
