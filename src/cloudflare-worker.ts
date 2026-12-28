@@ -175,7 +175,7 @@ export class BrowserSession {
           result = { url: page.url(), title: await page.title(), status: response?.status() ?? null };
           break;
         }
-        case "text": result = { text: (await page.locator("body").innerText({ timeout: 10_000 })).slice(0, 30_000) }; break;
+        case "text": result = { text: (await page.locator("body").innerText({ timeout: 10_000 })).slice(0, 30_000), url: page.url(), title: await page.title() }; break;
         case "click":
           if (!command.selector) throw new Error("selector is required.");
           await page.locator(command.selector).first().click({ timeout: 10_000 });
