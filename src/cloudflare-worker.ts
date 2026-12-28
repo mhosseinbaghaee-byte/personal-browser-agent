@@ -1,7 +1,7 @@
 import { launch, type Browser, type Page } from "@cloudflare/playwright";
 
 interface Env {
-  BROWSER: Fetcher;
+  BROWSER: Parameters<typeof launch>[0];
   BROWSER_SESSIONS: DurableObjectNamespace;
   ASSETS: { fetch(request: Request): Promise<Response> };
   BROWSER_AGENT_TOKEN: string;
@@ -280,7 +280,7 @@ async function mcp(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/app")) return env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/app")) return env.ASSETS.fetch(new Request(new URL("/index.html", url), { headers: request.headers }));
     if (request.method === "GET" && url.pathname === "/health") return json({ status: "ok", service: "personal-browser-agent-cloudflare" });
     if (!await authorized(request, env)) return json({ error: "A valid Bearer token is required." }, 401);
     if (url.pathname === "/mcp" && request.method === "POST") {
