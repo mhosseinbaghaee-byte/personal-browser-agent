@@ -271,7 +271,9 @@ export class BrowserSession {
           if (previousRequest) {
             const previousUrl = validateUrl(previousRequest.url());
             const sessionRoot = this.allowedDomain ?? browserGuardrailDomain(previousUrl.hostname);
-            if (!matchesAllowedSiteHost(sessionRoot, previousUrl.hostname) || !matchesAllowedSiteHost(sessionRoot, current.hostname) || previousUrl.protocol !== current.protocol) {
+            const sameOrigin = previousUrl.origin === current.origin;
+            const allowedFamilyRedirect = matchesAllowedSiteHost(sessionRoot, previousUrl.hostname) && matchesAllowedSiteHost(sessionRoot, current.hostname);
+            if ((!sameOrigin && !allowedFamilyRedirect) || previousUrl.protocol !== current.protocol) {
               throw new Error("Redirects outside the approved host family are blocked. Navigate to the destination directly.");
             }
             if (!["GET", "HEAD"].includes(previousRequest.method().toUpperCase()) || !["GET", "HEAD"].includes(method)) {
