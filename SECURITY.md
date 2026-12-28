@@ -2,7 +2,7 @@
 
 ## Supported version
 
-Security review is currently focused on the latest code on the default branch. This project is pre-release software and is not yet suitable for handling sensitive authenticated sessions.
+Security review is currently focused on the latest code on the default branch. This project is pre-release software and is not suitable for sensitive authenticated sessions or public multi-user hosting.
 
 ## Reporting a vulnerability
 
@@ -10,7 +10,8 @@ Please do not publish secrets, session cookies, or exploitable details in a publ
 
 ## Current limitations
 
-- The initial server is designed for a trusted local MCP client.
-- Do not expose the stdio server through an unauthenticated network bridge.
-- Do not use it with sensitive accounts or production credentials.
-- URL validation and browser sandboxing require further hardening before any hosted multi-user deployment.
+- The MCP stdio server is intended for a trusted local MCP client.
+- The HTTP API uses one shared Bearer token. It is not a multi-user identity or session system.
+- Keep the HTTP API on localhost or a private network. Do not expose it directly to the public internet.
+- URL filtering is incomplete SSRF protection. DNS rebinding, IPv6 edge cases, redirects, and browser network isolation still require hardening.
+- Do not use the project with sensitive accounts, production credentials, or consequential actions.
