@@ -28,7 +28,9 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Unit tests
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Unit and browser interaction tests
         run: npm test
       - name: Typecheck
         run: npm run typecheck
