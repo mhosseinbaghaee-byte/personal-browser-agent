@@ -99,7 +99,8 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 
 - **Do not expose the HTTP API or MCP server directly to the public internet.** The HTTP token is a single shared secret, not multi-user authentication.
 - Bind Docker to localhost as shown. For remote use, put it behind a properly configured TLS reverse proxy and private network.
-- URL filtering is an initial safeguard, not complete SSRF protection. DNS rebinding, IPv6 edge cases, redirects, and browser network isolation still require hardening before any public or multi-user deployment.
+- The browser validates public HTTP(S) destinations, resolves hostnames, rejects non-public IP ranges (including IPv6), and re-checks browser requests so redirects and page subresources are filtered too.
+- These checks are defense-in-depth, not a network sandbox. DNS time-of-check/time-of-use behavior and browser/runtime edge cases remain; enforce outbound network policy at the host or proxy layer and complete security testing before any public or multi-user deployment.
 - Do not add passwords, API keys, cookies, browser profiles, or session data to Git.
 - Authentication to websites, purchases, submissions, downloads, and other consequential actions require a separate explicit-consent design.
 - Page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
@@ -112,7 +113,8 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 - [x] Token-authenticated private HTTP API
 - [x] Initial URL-validation unit tests and CI typecheck/build
 - [x] Docker container definition
-- [ ] Expanded SSRF protection and browser network isolation
+- [x] Initial SSRF filtering, DNS checks, and per-request redirect/resource guards
+- [ ] Network-level egress isolation and DNS-rebinding-resistant enforcement
 - [ ] Persistent remote browser runtime and deployment
 - [x] Responsive bilingual Persian-English mobile dashboard
 - [ ] User/session management and consent workflow
