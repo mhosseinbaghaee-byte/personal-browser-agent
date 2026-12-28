@@ -3,6 +3,7 @@ type BrowserInstance = Awaited<ReturnType<typeof launch>>;
 type BrowserContext = Awaited<ReturnType<BrowserInstance["newContext"]>>;
 type BrowserPage = Awaited<ReturnType<BrowserContext["newPage"]>>;
 type BrowserRoute = Parameters<Parameters<BrowserPage["route"]>[1]>[0];
+type BrowserSocketRoute = import("@cloudflare/playwright").WebSocketRoute;
 
 interface Env {
   BROWSER: Parameters<typeof launch>[0];
@@ -195,7 +196,7 @@ export class BrowserSession {
           await route.abort("blockedbyclient");
         }
       });
-      await this.context.routeWebSocket("**/*", async (socket) => {
+      await this.context.routeWebSocket("**/*", async (socket: BrowserSocketRoute) => {
         try {
           const socketUrl = new URL(socket.url());
           if (socketUrl.protocol !== "ws:" && socketUrl.protocol !== "wss:") {
