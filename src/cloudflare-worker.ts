@@ -20,7 +20,7 @@ interface DurableObjectStorage {
   delete(key: string): Promise<boolean>;
 }
 interface DurableObjectState { storage: DurableObjectStorage }
-interface BrowserCommand { action: string; url?: string; selector?: string; text?: string; deltaY?: number }
+interface BrowserCommand { action: string; url?: string; selector?: string; text?: string; deltaY?: number; x?: number; y?: number }
 interface BrowserRoute { request(): { url(): string }; continue(): Promise<void>; abort(errorCode?: string): Promise<void> }
 
 const DAILY_BROWSER_BUDGET_MS = 8 * 60 * 1000;
@@ -130,7 +130,7 @@ export class BrowserSession {
     if (!this.browser || !this.browser.isConnected()) {
       this.browser = await launch(this.env.BROWSER, { keep_alive: IDLE_TIMEOUT_MS });
       this.page = await this.browser.newPage();
-      await this.page.setViewportSize({ width: 1365, height: 900 });
+      await this.page.setViewportSize({ width: 390, height: 844 });
       await this.page.route("**/*", async (route: BrowserRoute) => {
         try {
           const requestUrl = route.request().url();
@@ -189,6 +189,20 @@ export class BrowserSession {
           await page.mouse.wheel(0, delta);
           result = { result: "Scrolled by " + delta + " pixels." }; break;
         }
+        case "tap": {
+          const x = command.x, y = command.y;
+          if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 390 || y < 0 || y > 844) throw new Error("Tap coordinates must be within the 390x844 browser viewport.");
+          await page.mouse.click(x, y);
+          result = { result: "Tapped at " + Math.round(x) + ", " + Math.round(y), url: page.url() }; break;
+        }
+        case "typeFocused": {
+          if (typeof command.text !== "string" || command.text.length > 4000) throw new Error("Text must be a string of at most 4000 characters.");
+          await page.keyboard.insertText(command.text);
+          result = { result: "Text entered into the focused page element." }; break;
+        }
+        case "back": await page.goBack({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null); result = { url: page.url() }; break;
+        case "forward": await page.goForward({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null); result = { url: page.url() }; break;
+        case "reload": await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 }); result = { url: page.url(), title: await page.title() }; break;
         case "screenshot": {
           const bytes = await page.screenshot({ fullPage: false, type: "png" });
           return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
@@ -238,6 +252,8 @@ function toolList() {
     { name: "browser_click", description: "Click the first element matching a Playwright selector.", inputSchema: { type: "object", properties: { selector: { type: "string", minLength: 1 } }, required: ["selector"], additionalProperties: false } },
     { name: "browser_type", description: "Fill an input matching a Playwright selector.", inputSchema: { type: "object", properties: { selector: { type: "string", minLength: 1 }, text: { type: "string" } }, required: ["selector", "text"], additionalProperties: false } },
     { name: "browser_scroll", description: "Scroll the current webpage vertically.", inputSchema: { type: "object", properties: { deltaY: { type: "integer", minimum: -5000, maximum: 5000, default: 700 } }, additionalProperties: false } },
+    { name: "browser_tap", description: "Tap a coordinate in the 390x844 mobile browser viewport.", inputSchema: { type: "object", properties: { x: { type: "number", minimum: 0, maximum: 390 }, y: { type: "number", minimum: 0, maximum: 844 } }, required: ["x", "y"], additionalProperties: false } },
+    { name: "browser_type_focused", description: "Insert text into the currently focused webpage element.", inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 4000 } }, required: ["text"], additionalProperties: false } },
     { name: "browser_screenshot", description: "Capture a PNG screenshot of the current webpage.", inputSchema: { type: "object", properties: {}, additionalProperties: false } }
   ];
 }
@@ -263,6 +279,8 @@ async function mcp(request: Request, env: Env): Promise<Response> {
       browser_click: { action: "click", selector: args.selector as string },
       browser_type: { action: "type", selector: args.selector as string, text: args.text as string },
       browser_scroll: { action: "scroll", deltaY: (args.deltaY as number | undefined) ?? 700 },
+      browser_tap: { action: "tap", x: args.x as number, y: args.y as number },
+      browser_type_focused: { action: "typeFocused", text: args.text as string },
       browser_screenshot: { action: "screenshot" }
     };
     const command = params?.name ? map[params.name] : undefined;
@@ -293,7 +311,7 @@ export default {
     if (url.pathname === "/mcp" && request.method === "POST") {
       try { const response = await mcp(request, env); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, statusText: response.statusText, headers }); } catch (error) { const response = json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: error instanceof Error ? error.message : "Invalid request." } }, 400); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, headers }); }
     }
-    const paths: Record<string, string> = { "/navigate": "navigate", "/text": "text", "/click": "click", "/type": "type", "/scroll": "scroll", "/screenshot": "screenshot" };
+    const paths: Record<string, string> = { "/navigate": "navigate", "/text": "text", "/click": "click", "/type": "type", "/type-focused": "typeFocused", "/tap": "tap", "/back": "back", "/forward": "forward", "/reload": "reload", "/scroll": "scroll", "/screenshot": "screenshot" };
     const action = paths[url.pathname];
     if (!action) {
       if (request.method === "GET") return env.ASSETS.fetch(request);
@@ -308,6 +326,8 @@ export default {
       if (action === "click") command.selector = body.selector;
       if (action === "type") { command.selector = body.selector; command.text = body.text; }
       if (action === "scroll") command.deltaY = body.deltaY ?? 700;
+      if (action === "tap") { command.x = body.x; command.y = body.y; }
+      if (action === "typeFocused") command.text = body.text;
       const response = await callBrowser(env, command);
       if (action === "screenshot" && response.ok) return response;
       return new Response(await response.text(), { status: response.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
