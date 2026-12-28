@@ -52,7 +52,7 @@ export function isPublicIpAddress(address: string): boolean {
   if ((value >> 125n) !== 1n) return false;
   const first32 = value >> 96n;
   const first16 = value >> 112n;
-  if (first32 >= 0x20010000n && first32 <= 0x200101ffn) return false;
+  if ((first32 >= 0x20010000n && first32 <= 0x200101ffn) || first32 === 0x20010db8n) return false;
   if (first16 === 0x2002n || first16 === 0x3fffn) return false;
   // IPv4-mapped IPv6 must pass the IPv4 public-address policy.
   if ((value >> 32n) === 0xffffn) {
