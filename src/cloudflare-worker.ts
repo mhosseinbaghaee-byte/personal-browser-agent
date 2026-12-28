@@ -236,7 +236,18 @@ export class BrowserSession {
         try {
           this.browser = await connect(this.env.BROWSER, sessionId);
           this.sessionId = sessionId;
-        } catch {
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const normalized = message.toLowerCase();
+          const sessionIsGone =
+            /\\b404\\b/.test(normalized) ||
+            normalized.includes("session not found") ||
+            normalized.includes("session expired") ||
+            normalized.includes("unknown session") ||
+            normalized.includes("invalid session id");
+          // Do not discard a stored session for transient failures (especially 429).
+          // Doing so turns every retry into a fresh Browser Run allocation.
+          if (!sessionIsGone) throw error;
           await this.state.storage.delete("browserSessionId");
           this.sessionId = undefined;
           sessionId = undefined;
@@ -380,7 +391,13 @@ export class BrowserSession {
       }
       return json(result);
     } catch (error) {
-      return json({ error: error instanceof Error ? error.message : "Browser operation failed." }, 502);
+      const message = error instanceof Error ? error.message : "Browser operation failed.";
+      const normalized = message.toLowerCase();
+      const rateLimited = /\\b429\\b/.test(normalized) || normalized.includes("rate limit") || normalized.includes("too many requests");
+      return json(
+        { error: message, retryable: rateLimited, retryAfterSeconds: rateLimited ? 20 : undefined },
+        rateLimited ? 429 : 502,
+      );
     } finally {
       const elapsed = Date.now() - started;
       await this.state.storage.put("usage", { day: today, usedMs: Math.min(DAILY_BROWSER_BUDGET_MS, used + elapsed), lastUsed: Date.now() });
