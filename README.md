@@ -120,7 +120,7 @@ The local HTTP API is started with `npm run start:http` after building. Docker i
 
 - Keep the bearer token private. Anyone holding it can control the browser session.
 - The Cloudflare deployment is a single-owner service, not a multi-user product. Do not share the token or expose it in client-side source code.
-- URL and DNS checks block local/private/reserved destinations and re-check browser subrequests. These are defense-in-depth controls, not a substitute for independent security review or network-level egress enforcement.
+- URL and DNS checks block local/private/reserved destinations. Browser requests are fetched with automatic redirects disabled; same-origin redirects are validated one hop at a time, while cross-origin and scheme-changing redirects are blocked. Enter the final destination directly when a site requires one of those redirects. Service Workers are disabled so page code cannot bypass request routing. These are defense-in-depth controls, not a substitute for independent security review or network-level egress enforcement.
 - Browser page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
 - Authentication to websites, purchases, submissions, downloads, and other consequential actions require explicit user consent.
 - Respect website terms, access controls, and applicable laws. This project is not intended to bypass CAPTCHAs, paywalls, or anti-bot protections.
