@@ -162,6 +162,14 @@ export async function screenshot(): Promise<Buffer> {
   return tab.screenshot({ fullPage: false, type: "png" });
 }
 
+export async function setTestContent(html: string): Promise<void> {
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("setTestContent is available only in the test environment.");
+  }
+  const tab = await currentPage();
+  await tab.setContent(html);
+}
+
 export async function closeBrowser(): Promise<void> {
   if (browser?.isConnected()) await browser.close();
   browser = undefined;
