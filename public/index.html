@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>مرورگر شخصی</title>
+  <style>
+    :root{color-scheme:dark;font-family:Tahoma,Arial,sans-serif;background:#0b1120;color:#e5e7eb}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#17243a 0,#0b1120 55%);padding:22px 14px}
+    main{max-width:760px;margin:auto}
+    header{margin:8px 0 22px}
+    h1{font-size:25px;margin:0 0 8px;color:#f9fafb}
+    .sub{color:#9ca3af;font-size:13px;line-height:1.9}
+    .panel{background:#111827;border:1px solid #293449;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 10px 28px #0003}
+    h2{font-size:15px;margin:0 0 14px;color:#d1d5db}
+    label{display:block;color:#9ca3af;font-size:12px;margin:12px 0 7px}
+    input,textarea,button{font:inherit}
+    input{width:100%;background:#0b1220;border:1px solid #374151;border-radius:10px;padding:12px;color:#f9fafb;outline:none}
+    input:focus{border-color:#60a5fa}
+    button{border:0;border-radius:10px;padding:12px 15px;background:#2563eb;color:white;font-weight:700;cursor:pointer}
+    button.secondary{background:#263449;color:#e5e7eb}
+    button:disabled{opacity:.5;cursor:wait}
+    .line{display:flex;gap:8px;align-items:end}
+    .line>div{flex:1;min-width:0}
+    .line button{white-space:nowrap}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .status{font-size:12px;color:#fbbf24;margin-top:10px;min-height:18px}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#080e19;border:1px solid #263449;border-radius:10px;padding:13px;font:13px/1.9 ui-monospace,monospace;color:#d1d5db;direction:ltr;text-align:left}
+    img{display:none;width:100%;border-radius:10px;border:1px solid #374151;margin-top:12px}
+    .hint{font-size:11px;line-height:1.9;color:#9ca3af}
+    @media(max-width:480px){body{padding:16px 10px}.panel{padding:13px}.line{align-items:stretch;flex-direction:column}.line button{width:100%}h1{font-size:22px}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>مرورگر شخصی</h1>
+    <div class="sub">کنترل مرورگر Playwright از طریق اتصال خصوصی. کلید دسترسی فقط تا زمان بازبودن همین صفحه در حافظه می‌ماند.</div>
+  </header>
+
+  <section class="panel">
+    <h2>اتصال امن</h2>
+    <label for="token">کلید دسترسی (Bearer Token)</label>
+    <div class="line">
+      <div><input id="token" type="password" autocomplete="off" placeholder="کلید ۶۴ کاراکتری را وارد کنید"></div>
+      <button id="connect">اتصال</button>
+    </div>
+    <div id="status" class="status">هنوز متصل نشده‌اید.</div>
+  </section>
+
+  <section class="panel">
+    <h2>مرور صفحه</h2>
+    <label for="url">نشانی وب‌سایت</label>
+    <div class="line">
+      <div><input id="url" type="url" dir="ltr" value="https://example.com" placeholder="https://example.com"></div>
+      <button id="navigate">باز کردن</button>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="read">خواندن متن صفحه</button>
+      <button class="secondary" id="screenshot">گرفتن تصویر صفحه</button>
+      <button class="secondary" id="up">رفتن به بالا</button>
+      <button class="secondary" id="down">پایین رفتن</button>
+    </div>
+    <img id="shot" alt="تصویر صفحه مرورگر">
+  </section>
+
+  <section class="panel">
+    <h2>تعامل با صفحه</h2>
+    <label for="selector">CSS Selector</label>
+    <div class="line">
+      <div><input id="selector" dir="ltr" placeholder="button.submit"></div>
+      <button id="click">کلیک روی عنصر</button>
+    </div>
+    <label for="value">متن برای ورود</label>
+    <div class="line">
+      <div><input id="value" placeholder="متن موردنظر"></div>
+      <button id="type">وارد کردن متن</button>
+    </div>
+    <p class="hint">برای کلیک و ورود متن، ابتدا CSS Selector عنصر موردنظر را وارد کنید.</p>
+  </section>
+
+  <section class="panel">
+    <h2>خروجی مرورگر</h2>
+    <pre id="output">برای شروع، کلید دسترسی را وارد و اتصال را انتخاب کنید.</pre>
+  </section>
+  <p class="hint">این نسخه آزمایشی است. سرویس را روی اینترنت عمومی منتشر نکنید؛ فقط از اتصال محلی یا شبکه خصوصی استفاده کنید.</p>
+</main>
+<script>
+  let bearerToken = "";
+  let screenshotUrl = "";
+  const $ = (id) => document.getElementById(id);
+  const status = (message, good=false) => { $("status").textContent=message; $("status").style.color=good?"#86efac":"#fbbf24"; };
+  const output = (value) => { $("output").textContent=typeof value==="string"?value:JSON.stringify(value,null,2); };
+  async function api(path, options={}) {
+    if(!bearerToken) throw new Error("ابتدا کلید دسترسی را وارد و متصل شوید.");
+    const response = await fetch(path,{...options,headers:{"Authorization":"Bearer "+bearerToken,...(options.headers||{})}});
+    if(!response.ok){let detail;try{detail=await response.json()}catch{detail={error:response.statusText}}throw new Error(detail.error||"HTTP "+response.status)}
+    return response;
+  }
+  async function action(buttonId, task) {
+    const button=$(buttonId); button.disabled=true;
+    try{const result=await task(); if(result!==undefined) output(result); status("عملیات با موفقیت انجام شد.",true)}
+    catch(error){output(error.message);status("خطا در اجرای عملیات.")}
+    finally{button.disabled=false}
+  }
+  $("connect").addEventListener("click",()=>action("connect",async()=>{
+    bearerToken=$("token").value.trim();
+    if(bearerToken.length<32){bearerToken="";throw new Error("کلید باید حداقل ۳۲ بایت باشد.")}
+    const response=await api("/text");
+    const data=await response.json();
+    status("اتصال برقرار شد؛ کلید فقط در حافظه صفحه نگهداری می‌شود.",true);
+    return data.text||"اتصال برقرار شد.";
+  }));
+  $("navigate").addEventListener("click",()=>action("navigate",async()=>{
+    const response=await api("/navigate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:$("url").value.trim()})});
+    return (await response.json()).result;
+  }));
+  $("read").addEventListener("click",()=>action("read",async()=>{
+    const response=await api("/text");return (await response.json()).text;
+  }));
+  $("screenshot").addEventListener("click",()=>action("screenshot",async()=>{
+    const response=await api("/screenshot");const blob=await response.blob();
+    if(screenshotUrl)URL.revokeObjectURL(screenshotUrl);
+    screenshotUrl=URL.createObjectURL(blob);$("shot").src=screenshotUrl;$("shot").style.display="block";
+    return "تصویر صفحه دریافت شد.";
+  }));
+  $("up").addEventListener("click",()=>action("up",async()=>{
+    const response=await api("/scroll",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({deltaY:-1500})});return (await response.json()).result;
+  }));
+  $("down").addEventListener("click",()=>action("down",async()=>{
+    const response=await api("/scroll",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({deltaY:1500})});return (await response.json()).result;
+  }));
+  $("click").addEventListener("click",()=>action("click",async()=>{
+    const response=await api("/click",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({selector:$("selector").value.trim()})});return (await response.json()).result;
+  }));
+  $("type").addEventListener("click",()=>action("type",async()=>{
+    const response=await api("/type",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({selector:$("selector").value.trim(),text:$("value").value})});return (await response.json()).result;
+  }));
+</script>
+</body>
+</html>
