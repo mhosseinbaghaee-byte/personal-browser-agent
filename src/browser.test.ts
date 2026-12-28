@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validatePublicHttpUrl } from "./browser.js";
+import { isPublicIpAddress, validatePublicHttpUrl } from "./browser.js";
 
 test("accepts public HTTP and HTTPS URLs", () => {
   assert.equal(validatePublicHttpUrl("https://example.com/path").hostname, "example.com");
@@ -16,15 +16,30 @@ test("rejects embedded URL credentials", () => {
   assert.throws(() => validatePublicHttpUrl("https://user:pass@example.com"), /embedded credentials/);
 });
 
-test("rejects common local and private IPv4 destinations", () => {
+test("rejects local, private, shared, reserved and documentation IPv4 ranges", () => {
   for (const address of [
-    "http://localhost",
-    "http://127.0.0.1",
-    "http://10.0.0.1",
-    "http://172.16.0.1",
-    "http://192.168.1.1",
-    "http://169.254.1.1"
+    "0.0.0.0", "10.0.0.1", "100.64.0.1", "127.0.0.1", "169.254.1.1",
+    "172.16.0.1", "192.0.0.1", "192.0.2.1", "192.168.1.1",
+    "198.18.0.1", "198.51.100.1", "203.0.113.1", "224.0.0.1", "240.0.0.1"
   ]) {
-    assert.throws(() => validatePublicHttpUrl(address), /Local and private-network/);
+    assert.equal(isPublicIpAddress(address), false, address);
+    assert.throws(() => validatePublicHttpUrl(`http://${address}`), /non-public IP/);
   }
+});
+
+test("accepts globally routable IPv4 addresses", () => {
+  for (const address of ["1.1.1.1", "8.8.8.8", "93.184.216.34"]) {
+    assert.equal(isPublicIpAddress(address), true, address);
+  }
+});
+
+test("rejects IPv6 loopback, unique-local, link-local and documentation ranges", () => {
+  for (const address of ["::1", "fc00::1", "fd12:3456::1", "fe80::1", "2001:db8::1", "2002::1"]) {
+    assert.equal(isPublicIpAddress(address), false, address);
+    assert.throws(() => validatePublicHttpUrl(`http://[${address}]`), /non-public IP/);
+  }
+});
+
+test("accepts global-unicast IPv6 addresses", () => {
+  assert.equal(isPublicIpAddress("2606:4700:4700::1111"), true);
 });
