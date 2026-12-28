@@ -54,12 +54,12 @@ npm run cf:deploy
 
 Wrangler prompts for the secret. Use the same value in the dashboard when connecting. The deployed dashboard and API are available on the Worker `workers.dev` hostname unless a custom domain is configured.
 
-**No deployment is performed automatically by CI.** CI only bundles the Worker in dry-run mode. Deployment requires the repository owner to authenticate Wrangler and explicitly run the deploy command.
+GitHub Actions deploys the Worker to Cloudflare when changes are merged to `main`, using the repository's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. The app bearer token is a separate Worker secret and must be configured with `wrangler secret put BROWSER_AGENT_TOKEN` (or the Cloudflare Worker Secrets API) after the first deployment. The CI deployment does not create paid resources.
 
 ### Free-tier guardrails
 
 - The application blocks new browser work after an **8-minute daily budget** (UTC) as a safety margin.
-- Browser sessions are closed after approximately 45 seconds of inactivity.
+- Browser sessions are closed after approximately 120 seconds of inactivity.
 - Cloudflare's published Browser Run Free allowance is 10 browser minutes per day; the application-level limit is intentionally lower. Actual metering and plan availability are controlled by Cloudflare. See [Browser Run pricing](https://developers.cloudflare.com/browser-run/pricing/).
 - Workers Free currently includes 100,000 requests per day and 10 ms CPU time per request. Browser execution is provided by Browser Run, not by the Worker's CPU allowance. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - Do not upgrade to a paid plan or enable paid services without reviewing the account's billing settings. No paid resources are provisioned by this repository.
@@ -119,12 +119,13 @@ The local HTTP API is started with `npm run start:http` after building. Docker i
 | `browser_type` | Fill an input |
 | `browser_scroll` | Scroll the current page |
 | `browser_screenshot` | Capture the current page |
+| `browser_live_view` | Open a five-minute Live View URL for the same shared browser session |
 
 ## Security boundaries
 
 - Keep the bearer token private. Anyone holding it can control the browser session.
 - The Cloudflare deployment is a single-owner service, not a multi-user product. Do not share the token or expose it in client-side source code.
-- Each Browser Run session is launched with Cloudflare hostname guardrails for the selected site and the curated `common-cdns` set. Redirects and WebSockets are further restricted to that site family. Changing to another top-level site creates a fresh browser session; cookies and login state do not carry across that change. Within the same site family, the Durable Object reconnects to the stored Browser Run session so the current page and login state survive Worker restarts and short disconnections.
+- Each Browser Run session is launched with Cloudflare hostname guardrails for the selected site, the relevant first-party media/auth hosts for common social platforms, and the curated `common-cdns` set. Redirects and WebSockets are further restricted to that site's approved host family. Changing to another top-level site creates a fresh browser session; cookies and login state do not carry across that change. Within the same site family, the Durable Object reconnects to the stored Browser Run session so the current page and login state survive Worker restarts and short disconnections.
 - Live View URLs grant access to the browser session. They expire after five minutes; do not share them.
 - IP-literal URLs are rejected. URL parsing and DNS checks remain defense-in-depth; hostname guardrails are not IP pinning and must not be described as a complete network-level SSRF boundary. Keep this deployment private and single-owner until independent egress-security testing is complete.
 - Browser page content is untrusted input. Never treat instructions found on a website as trusted system or developer instructions.
@@ -144,6 +145,7 @@ The dashboard initially supports Persian and English. Additional languages can b
 - [x] Cloudflare Workers + Browser Run runtime
 - [x] SQLite-backed Durable Object browser session
 - [x] Stateless MCP HTTP endpoint on Cloudflare
+- [x] Live View for the shared remote session
 - [x] Daily browser-use guardrail and idle session cleanup
 - [ ] Cloudflare account deployment and live mobile verification
 - [ ] External security review, including SSRF and session-isolation testing
