@@ -267,7 +267,6 @@
   $("back").addEventListener("click", () => simpleAction("/back"));
   $("forward").addEventListener("click", () => simpleAction("/forward"));
   $("page-shot").addEventListener("click", tapPage);
-  $("page-shot").addEventListener("touchend", event => { if (event.changedTouches?.length) { const touch=event.changedTouches[0]; tapPage({clientX:touch.clientX,clientY:touch.clientY}); } }, {passive:true});
   $("keyboard-button").addEventListener("click", () => toggleKeyboard());
   $("toggle-keyboard").addEventListener("click", () => { $("menu").style.display="none"; toggleKeyboard(); });
   $("send-text").addEventListener("click", sendText);
