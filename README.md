@@ -36,8 +36,8 @@ npm install
 npx wrangler login
 # Create a strong random secret locally; do not commit it.
 openssl rand -hex 32
-# For local development, create .dev.vars containing:
-# BROWSER_AGENT_TOKEN=<the-generated-secret>
+cp .dev.vars.example .dev.vars
+# Replace the placeholder in .dev.vars with the generated secret.
 npm run cf:dev
 ```
 
