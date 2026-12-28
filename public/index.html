@@ -183,12 +183,11 @@
     $("connect").disabled = true;
     $("connect-error").textContent = t("connecting");
     try {
-      await api("/text");
+      await api("/session");
       $("connect-panel").style.display = "none";
       $("connection-label").textContent = t("connected");
       $("connection-dot").style.background = "#81c995";
       showStatus(t("connectedMsg"));
-      await refreshPage();
     } catch (error) {
       bearerToken = "";
       $("connect-error").textContent = error.message || t("failed");
