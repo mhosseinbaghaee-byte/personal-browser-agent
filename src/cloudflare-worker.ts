@@ -164,34 +164,23 @@ export class BrowserSession {
       await this.page.setViewportSize({ width: 390, height: 844 });
       await this.context.route("**/*", async (route: BrowserRoute) => {
         try {
-          const initialUrl = route.request().url();
+          const request = route.request();
+          const initialUrl = request.url();
           if (/^(data|blob|about):/i.test(initialUrl)) return route.continue();
-          let current = validateUrl(initialUrl);
-          const method = route.request().method().toUpperCase();
-          if (method !== "GET" && method !== "HEAD") {
-            await assertPublicHost(current.hostname);
-            const response = await route.fetch({ url: current.toString(), maxRedirects: 0 });
-            if (response.status() >= 300 && response.status() < 400 && response.headers().location) {
-              return await route.abort("blockedbyclient");
+          const current = validateUrl(initialUrl);
+          const method = request.method().toUpperCase();
+          const previousRequest = request.redirectedFrom();
+          if (previousRequest) {
+            const previousUrl = validateUrl(previousRequest.url());
+            if (previousUrl.origin !== current.origin || previousUrl.protocol !== current.protocol) {
+              throw new Error("Cross-origin or scheme-changing redirects are blocked. Navigate to the destination directly.");
             }
-            return await route.fulfill({ response });
-          }
-          for (let hop = 0; hop <= 10; hop++) {
-            await assertPublicHost(current.hostname);
-            const response = await route.fetch({ url: current.toString(), maxRedirects: 0 });
-            const location = response.headers().location;
-            if (response.status() >= 300 && response.status() < 400 && location) {
-              if (hop === 10) throw new Error("Too many redirects.");
-              const next = validateUrl(new URL(location, current).toString());
-              if (next.origin !== current.origin || next.protocol !== current.protocol) {
-                throw new Error("Cross-origin or scheme-changing redirects are blocked. Navigate to the destination directly.");
-              }
-              current = next;
-              continue;
+            if (!["GET", "HEAD"].includes(previousRequest.method().toUpperCase()) || !["GET", "HEAD"].includes(method)) {
+              throw new Error("Redirects for non-GET/HEAD requests are blocked.");
             }
-            return await route.fulfill({ response });
           }
-          throw new Error("Too many redirects.");
+          await assertPublicHost(current.hostname);
+          return await route.continue();
         } catch {
           await route.abort("blockedbyclient");
         }
