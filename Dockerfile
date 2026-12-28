@@ -8,6 +8,7 @@ RUN npm install
 
 COPY tsconfig.json ./
 COPY src ./src
+COPY public ./public
 RUN npm run build \
     && npx playwright install --with-deps chromium \
     && chmod -R a+rX /ms-playwright \
