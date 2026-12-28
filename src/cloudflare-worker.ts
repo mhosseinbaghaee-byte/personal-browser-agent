@@ -22,7 +22,13 @@ interface DurableObjectStorage {
 }
 interface DurableObjectState { storage: DurableObjectStorage }
 interface BrowserCommand { action: string; url?: string; selector?: string; text?: string; deltaY?: number; x?: number; y?: number }
-interface BrowserRoute { request(): { url(): string }; continue(): Promise<void>; abort(errorCode?: string): Promise<void> }
+interface BrowserApiResponse { status(): number; headers(): Record<string, string> }
+interface BrowserRoute {
+  request(): { url(): string; method(): string };
+  fetch(options: { url: string; maxRedirects: number }): Promise<BrowserApiResponse>;
+  fulfill(options: { response: BrowserApiResponse }): Promise<void>;
+  abort(errorCode?: string): Promise<void>;
+}
 
 const DAILY_BROWSER_BUDGET_MS = 8 * 60 * 1000;
 const IDLE_TIMEOUT_MS = 45_000;
@@ -163,11 +169,32 @@ export class BrowserSession {
       await this.page.setViewportSize({ width: 390, height: 844 });
       await this.page.route("**/*", async (route: BrowserRoute) => {
         try {
-          const requestUrl = route.request().url();
-          if (/^(data|blob|about):/i.test(requestUrl)) return route.continue();
-          const u = validateUrl(requestUrl);
-          await assertPublicHost(u.hostname);
-          await route.continue();
+          let current = validateUrl(route.request().url());
+          const method = route.request().method().toUpperCase();
+          if (method !== "GET" && method !== "HEAD") {
+            await assertPublicHost(current.hostname);
+            const response = await route.fetch({ url: current.toString(), maxRedirects: 0 });
+            if (response.status() >= 300 && response.status() < 400 && response.headers().location) {
+              return await route.abort("blockedbyclient");
+            }
+            return await route.fulfill({ response });
+          }
+          for (let hop = 0; hop <= 10; hop++) {
+            await assertPublicHost(current.hostname);
+            const response = await route.fetch({ url: current.toString(), maxRedirects: 0 });
+            const location = response.headers().location;
+            if (response.status() >= 300 && response.status() < 400 && location) {
+              if (hop === 10) throw new Error("Too many redirects.");
+              const next = validateUrl(new URL(location, current).toString());
+              if (next.origin !== current.origin || next.protocol !== current.protocol) {
+                throw new Error("Cross-origin or scheme-changing redirects are blocked. Navigate to the destination directly.");
+              }
+              current = next;
+              continue;
+            }
+            return await route.fulfill({ response });
+          }
+          throw new Error("Too many redirects.");
         } catch {
           await route.abort("blockedbyclient");
         }
