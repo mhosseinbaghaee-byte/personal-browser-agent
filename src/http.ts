@@ -1,7 +1,9 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { click, closeBrowser, getText, navigate, screenshot, scrollPage, typeText } from "./browser.js";
+import { createMcpServer } from "./mcp-server.js";
 
 const token = process.env.BROWSER_AGENT_TOKEN ?? "";
 if (Buffer.byteLength(token, "utf8") < 32) {
@@ -15,6 +17,9 @@ const maxBodyBytes = 32 * 1024;
 const rateWindowMs = 60_000;
 const rateLimit = 120;
 const requests = new Map<string, { startedAt: number; count: number }>();
+const mcpSessions = new Map<string, { transport: StreamableHTTPServerTransport; lastActive: number }>();
+const maxMcpSessions = 8;
+const mcpSessionIdleMs = 30 * 60 * 1000;
 
 function sendJson(res: ServerResponse, status: number, value: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
@@ -65,6 +70,55 @@ function requiredString(body: Record<string, unknown>, key: string): string {
   return value;
 }
 
+
+async function handleMcpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const now = Date.now();
+  for (const [id, session] of mcpSessions) {
+    if (now - session.lastActive > mcpSessionIdleMs) {
+      mcpSessions.delete(id);
+      await session.transport.close();
+    }
+  }
+
+  const header = req.headers["mcp-session-id"];
+  const sessionId = typeof header === "string" ? header : undefined;
+  let session = sessionId ? mcpSessions.get(sessionId) : undefined;
+  if (sessionId && !session) {
+    sendJson(res, 404, { error: "MCP session not found or expired." });
+    return;
+  }
+
+  let body: Record<string, unknown> | undefined;
+  if (req.method === "POST") body = await readJson(req);
+
+  if (!session) {
+    if (req.method !== "POST" || body?.jsonrpc !== "2.0" || body?.method !== "initialize") {
+      sendJson(res, 400, { error: "A new MCP session must begin with an initialize request." });
+      return;
+    }
+    if (mcpSessions.size >= maxMcpSessions) {
+      sendJson(res, 503, { error: "MCP session limit reached. Retry after an inactive session expires." });
+      return;
+    }
+
+    const transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: () => randomUUID(),
+      onsessioninitialized: (id) => {
+        mcpSessions.set(id, { transport, lastActive: Date.now() });
+      }
+    });
+    transport.onclose = () => {
+      const id = transport.sessionId;
+      if (id) mcpSessions.delete(id);
+    };
+    await createMcpServer().connect(transport);
+    session = { transport, lastActive: Date.now() };
+  }
+
+  session.lastActive = Date.now();
+  await session.transport.handleRequest(req, res, body);
+}
+
 const server = createServer(async (req, res) => {
   const origin = req.headers.origin;
   if (origin) {
@@ -80,7 +134,7 @@ const server = createServer(async (req, res) => {
       res.setHeader("vary", "Origin");
     }
     res.setHeader("access-control-allow-headers", "Authorization, Content-Type");
-    res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+    res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
   }
 
   if (req.method === "OPTIONS") {
