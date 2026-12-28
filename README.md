@@ -64,6 +64,12 @@ Wrangler prompts for the secret. Use the same value in the dashboard when connec
 
 The eight-minute guard is a conservative application limit, not a billing guarantee. Check Cloudflare's usage dashboard before sustained use.
 
+## Mobile browser interface
+
+The dashboard uses a full-height, portrait-first mobile browser layout with an address bar, navigation controls, touch-to-tap page preview, and a text-entry dock that opens the phone's native keyboard. The remote browser viewport is fixed at 390 × 844 CSS pixels so the page preview is predictable on common Android phone screens. Taps on the preview are mapped to remote browser coordinates; text is entered into the focused webpage element through the local keyboard dock.
+
+**UI inspiration:** The mobile browser interface is inspired by the user experience and interaction patterns of Google Chrome for Android. This project is independent and is not affiliated with Google or Chrome; it does not use Google's proprietary branding or assets.
+
 ## Cloudflare endpoints
 
 All endpoints except `GET /health` and the dashboard require `Authorization: Bearer <BROWSER_AGENT_TOKEN>`.
@@ -77,6 +83,9 @@ All endpoints except `GET /health` and the dashboard require `Authorization: Bea
 | GET | `/text` | Read current page text |
 | POST | `/click` | JSON: `{"selector":"button"}` |
 | POST | `/type` | JSON: `{"selector":"input","text":"hello"}` |
+| POST | `/tap` | JSON: `{"x":120,"y":240}` in the 390 × 844 mobile viewport |
+| POST | `/type-focused` | JSON: `{"text":"hello"}` into the currently focused page element |
+| POST | `/back`, `/forward`, `/reload` | Browser navigation controls |
 | POST | `/scroll` | JSON: `{"deltaY":700}` |
 | GET | `/screenshot` | Current screenshot as PNG |
 
