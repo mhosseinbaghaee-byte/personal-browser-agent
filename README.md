@@ -1,6 +1,6 @@
 # Personal Browser Agent
 
-An open-source browser automation agent with a local MCP interface and a token-authenticated HTTP API for private, single-user deployments.
+An open-source browser automation agent with a local MCP interface, a token-authenticated HTTP API, and a Persian-first mobile dashboard for private, single-user deployments.
 
 **Status:** Early development (v0.1) · **License:** MIT · **Runtime:** Node.js 22+
 
@@ -52,7 +52,7 @@ npm run build
 npm run start:http
 ```
 
-The API listens on port 3000 by default. Every route except `GET /health` requires `Authorization: Bearer <BROWSER_AGENT_TOKEN>`. If a browser-based client needs cross-origin access, set `ALLOWED_ORIGIN` to that exact origin; otherwise leave it unset.
+The dashboard is available at `http://localhost:3000/`. The API listens on port 3000 by default. Every API route except `GET /health` and the dashboard page requires `Authorization: Bearer <BROWSER_AGENT_TOKEN>`. The dashboard keeps the token in page memory only. If a separate browser-based client needs cross-origin access, set `ALLOWED_ORIGIN` to that exact origin; otherwise leave it unset.
 
 | Method | Route | Purpose |
 |---|---|---|
@@ -110,7 +110,7 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 - [x] Docker container definition
 - [ ] Expanded SSRF protection and browser network isolation
 - [ ] Persistent remote browser runtime and deployment
-- [ ] Responsive Persian-first mobile dashboard
+- [x] Responsive Persian-first mobile dashboard
 - [ ] User/session management and consent workflow
 - [ ] Social-page and product research workflows
 - [ ] End-to-end browser tests and release 0.1
