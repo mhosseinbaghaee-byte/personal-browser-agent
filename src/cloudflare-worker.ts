@@ -1,12 +1,16 @@
-import { launch } from "@cloudflare/playwright";
-type BrowserInstance = Awaited<ReturnType<typeof launch>>;
+import { acquire, connect } from "@cloudflare/playwright";
+type BrowserInstance = Awaited<ReturnType<typeof connect>>;
 type BrowserContext = Awaited<ReturnType<BrowserInstance["newContext"]>>;
 type BrowserPage = Awaited<ReturnType<BrowserContext["newPage"]>>;
 type BrowserRoute = Parameters<Parameters<BrowserPage["route"]>[1]>[0];
 type BrowserSocketRoute = Parameters<Parameters<BrowserContext["routeWebSocket"]>[1]>[0];
 
+interface BrowserRunBinding {
+  closeSession(sessionId: string): Promise<unknown>;
+  getLiveView(sessionId: string, options?: { mode?: "devtools" | "tab" | "full"; expiresInMs?: number }): Promise<{ devtoolsFrontendUrl: string }>;
+}
 interface Env {
-  BROWSER: Parameters<typeof launch>[0];
+  BROWSER: Parameters<typeof acquire>[0] & BrowserRunBinding;
   BROWSER_SESSIONS: DurableObjectNamespace;
   ASSETS: { fetch(request: Request): Promise<Response> };
   BROWSER_AGENT_TOKEN: string;
@@ -161,6 +165,8 @@ export class BrowserSession {
   private context?: BrowserContext;
   private page?: BrowserPage;
   private allowedDomain?: string;
+  private sessionId?: string;
+  private contextGuarded = false;
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private state: DurableObjectState, private env: Env) {}
 
@@ -171,11 +177,15 @@ export class BrowserSession {
   }
 
   private async closeCurrentBrowser(): Promise<void> {
-    if (this.context) await this.context.close().catch(() => undefined);
-    if (this.browser?.isConnected()) await this.browser.close().catch(() => undefined);
-    this.context = undefined;
+    const sessionId = this.sessionId ?? await this.state.storage.get<string>("browserSessionId");
+    if (this.browser) await this.browser.close().catch(() => undefined);
+    if (sessionId) await this.env.BROWSER.closeSession(sessionId).catch(() => undefined);
+    await this.state.storage.delete("browserSessionId");
     this.browser = undefined;
+    this.context = undefined;
     this.page = undefined;
+    this.sessionId = undefined;
+    this.contextGuarded = false;
   }
 
   private async getPage(requestedHost?: string): Promise<BrowserPage> {
@@ -183,22 +193,46 @@ export class BrowserSession {
     const nextDomain = requestedHost ? browserGuardrailDomain(requestedHost) : this.allowedDomain ?? storedDomain;
     if (!nextDomain) throw new Error("Open a website first.");
     if (this.allowedDomain && this.allowedDomain !== nextDomain) await this.closeCurrentBrowser();
-    if (this.browser && !this.browser.isConnected()) await this.closeCurrentBrowser();
+    if (this.browser && !this.browser.isConnected()) {
+      this.browser = undefined;
+      this.context = undefined;
+      this.page = undefined;
+      this.contextGuarded = false;
+    }
 
     this.allowedDomain = nextDomain;
     await this.state.storage.put("allowedDomain", nextDomain);
 
     if (!this.browser) {
-      this.browser = await launch(this.env.BROWSER, {
-        keep_alive: IDLE_TIMEOUT_MS,
-        guardrails: {
-          allowedDomains: [nextDomain, "*." + nextDomain],
-          allowedDomainSets: ["common-cdns"]
+      let sessionId = this.sessionId ?? await this.state.storage.get<string>("browserSessionId");
+      if (sessionId) {
+        try {
+          this.browser = await connect(this.env.BROWSER, sessionId);
+          this.sessionId = sessionId;
+        } catch {
+          await this.state.storage.delete("browserSessionId");
+          this.sessionId = undefined;
+          sessionId = undefined;
         }
-      } as never);
-      this.context = await this.browser.newContext({ serviceWorkers: "block" });
-      this.page = await this.context.newPage();
-      await this.page.setViewportSize({ width: 390, height: 844 });
+      }
+      if (!this.browser) {
+        const session = await acquire(this.env.BROWSER, {
+          keep_alive: IDLE_TIMEOUT_MS,
+          guardrails: {
+            allowedDomains: [nextDomain, "*." + nextDomain],
+            allowedDomainSets: ["common-cdns"]
+          }
+        } as never);
+        this.sessionId = session.sessionId;
+        await this.state.storage.put("browserSessionId", session.sessionId);
+        this.browser = await connect(this.env.BROWSER, session.sessionId);
+      }
+      this.context = this.browser.contexts()[0] ?? await this.browser.newContext({ serviceWorkers: "block" });
+      this.page = this.context.pages()[0] ?? await this.context.newPage();
+      this.contextGuarded = false;
+    }
+    if (!this.context) this.context = this.browser!.contexts()[0] ?? await this.browser!.newContext({ serviceWorkers: "block" });
+    if (!this.contextGuarded) {
       await this.context.route("**/*", async (route: BrowserRoute) => {
         try {
           const request = route.request();
@@ -236,11 +270,18 @@ export class BrowserSession {
           await socket.close({ code: 1008, reason: "WebSocket destination blocked by browser security policy." });
         }
       });
+      this.contextGuarded = true;
     }
-    if (!this.context) this.context = await this.browser!.newContext({ serviceWorkers: "block" });
     if (!this.page || this.page.isClosed()) this.page = await this.context.newPage();
     await this.page.setViewportSize({ width: 390, height: 844 });
     return this.page;
+  }
+
+  private async getLiveViewUrl(): Promise<string> {
+    const sessionId = this.sessionId ?? await this.state.storage.get<string>("browserSessionId");
+    if (!sessionId) throw new Error("Open a website before requesting Live View.");
+    const view = await this.env.BROWSER.getLiveView(sessionId, { mode: "full", expiresInMs: 300_000 });
+    return view.devtoolsFrontendUrl;
   }
 
   private async execute(request: Request): Promise<Response> {
@@ -300,6 +341,7 @@ export class BrowserSession {
         case "back": await page.goBack({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null); result = { url: page.url() }; break;
         case "forward": await page.goForward({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null); result = { url: page.url() }; break;
         case "reload": await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 }); result = { url: page.url(), title: await page.title() }; break;
+        case "liveView": result = { url: await this.getLiveViewUrl() }; break;
         case "screenshot": {
           const bytes = await page.screenshot({ fullPage: false, type: "png" });
           return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
@@ -354,7 +396,8 @@ function toolList() {
     { name: "browser_scroll", description: "Scroll the current webpage vertically.", inputSchema: { type: "object", properties: { deltaY: { type: "integer", minimum: -5000, maximum: 5000, default: 700 } }, additionalProperties: false } },
     { name: "browser_tap", description: "Tap a coordinate in the 390x844 mobile browser viewport.", inputSchema: { type: "object", properties: { x: { type: "number", minimum: 0, maximum: 390 }, y: { type: "number", minimum: 0, maximum: 844 } }, required: ["x", "y"], additionalProperties: false } },
     { name: "browser_type_focused", description: "Insert text into the currently focused webpage element.", inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 4000 } }, required: ["text"], additionalProperties: false } },
-    { name: "browser_screenshot", description: "Capture a PNG screenshot of the current webpage.", inputSchema: { type: "object", properties: {}, additionalProperties: false } }
+    { name: "browser_screenshot", description: "Capture a PNG screenshot of the current webpage.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+    { name: "browser_live_view", description: "Create a short-lived live URL to view and interact with the same shared browser session.", inputSchema: { type: "object", properties: {}, additionalProperties: false } }
   ];
 }
 async function callBrowser(env: Env, body: Record<string, unknown>): Promise<Response> {
@@ -381,7 +424,8 @@ async function mcp(request: Request, env: Env): Promise<Response> {
       browser_scroll: { action: "scroll", deltaY: (args.deltaY as number | undefined) ?? 700 },
       browser_tap: { action: "tap", x: args.x as number, y: args.y as number },
       browser_type_focused: { action: "typeFocused", text: args.text as string },
-      browser_screenshot: { action: "screenshot" }
+      browser_screenshot: { action: "screenshot" },
+      browser_live_view: { action: "liveView" }
     };
     const command = params?.name ? map[params.name] : undefined;
     if (!command) return json({ jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown tool." } });
@@ -412,7 +456,7 @@ export default {
     if (url.pathname === "/mcp" && request.method === "POST") {
       try { const response = await mcp(request, env); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, statusText: response.statusText, headers }); } catch (error) { const response = json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: error instanceof Error ? error.message : "Invalid request." } }, 400); const headers = new Headers(response.headers); headers.set("MCP-Protocol-Version", "2025-03-26"); return new Response(response.body, { status: response.status, headers }); }
     }
-    const paths: Record<string, string> = { "/navigate": "navigate", "/text": "text", "/click": "click", "/type": "type", "/type-focused": "typeFocused", "/tap": "tap", "/back": "back", "/forward": "forward", "/reload": "reload", "/scroll": "scroll", "/screenshot": "screenshot" };
+    const paths: Record<string, string> = { "/navigate": "navigate", "/text": "text", "/click": "click", "/type": "type", "/type-focused": "typeFocused", "/tap": "tap", "/back": "back", "/forward": "forward", "/reload": "reload", "/scroll": "scroll", "/screenshot": "screenshot", "/live-view": "liveView" };
     const action = paths[url.pathname];
     if (!action) {
       if (request.method === "GET") return env.ASSETS.fetch(request);
