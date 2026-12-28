@@ -247,7 +247,8 @@ export class BrowserSession {
     const today = new Date().toISOString().slice(0, 10);
     const usage = await this.state.storage.get<{ day: string; usedMs: number; lastUsed: number }>("usage") ?? { day: today, usedMs: 0, lastUsed: 0 };
     const now = Date.now();
-    const used = usage.day === today ? usage.usedMs + Math.min(Math.max(0, now - usage.lastUsed), IDLE_TIMEOUT_MS) : 0;
+    const idleSinceLastUse = usage.day === today && usage.lastUsed > 0 ? Math.min(Math.max(0, now - usage.lastUsed), IDLE_TIMEOUT_MS) : 0;
+    const used = usage.day === today ? usage.usedMs + idleSinceLastUse : 0;
     if (used >= DAILY_BROWSER_BUDGET_MS) return json({ error: "Daily free browser budget reached (8 minutes). Try again after the UTC day resets." }, 429);
     let command: BrowserCommand;
     try {
