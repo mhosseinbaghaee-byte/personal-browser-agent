@@ -117,6 +117,9 @@ function matchesAllowedSiteHost(root: string, hostname: string): boolean {
 }
 function browserGuardrailDomain(hostname: string): string {
   const host = hostname.toLowerCase();
+  if (host === "youtu.be" || host.endsWith(".youtu.be")) return "youtube.com";
+  if (host === "redd.it" || host.endsWith(".redd.it")) return "reddit.com";
+  if (host === "twitter.com" || host.endsWith(".twitter.com")) return "x.com";
   return GUARDED_PLATFORM_ROOTS.find((root) => host === root || host.endsWith("." + root)) ?? host;
 }
 function validateUrl(raw: string): URL {
