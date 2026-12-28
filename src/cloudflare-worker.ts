@@ -130,7 +130,9 @@ export class BrowserSession {
       await this.page.setViewportSize({ width: 1365, height: 900 });
       await this.page.route("**/*", async (route) => {
         try {
-          const u = validateUrl(route.request().url());
+          const requestUrl = route.request().url();
+          if (/^(data|blob|about):/i.test(requestUrl)) return route.continue();
+          const u = validateUrl(requestUrl);
           await assertPublicHost(u.hostname);
           await route.continue();
         } catch {
@@ -242,10 +244,10 @@ async function callBrowser(env: Env, body: Record<string, unknown>): Promise<Res
 async function mcp(request: Request, env: Env): Promise<Response> {
   const payload = await readJson(request);
   if (payload.jsonrpc !== "2.0" || typeof payload.method !== "string") return json({ jsonrpc: "2.0", id: payload.id ?? null, error: { code: -32600, message: "Invalid JSON-RPC request." } }, 400);
-  if (payload.method === "notifications/initialized") return new Response(null, { status: 202 });
+  if (payload.method === "notifications/initialized") return new Response(null, { status: 202, headers: { "MCP-Protocol-Version": "2025-03-26" } });
   if (!("id" in payload)) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request id is required." } }, 400);
   const id = payload.id;
-  if (payload.method === "initialize") return json({ jsonrpc: "2.0", id, result: { protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "personal-browser-agent", version: "0.2.0" } } });
+  if (payload.method === "initialize") return new Response(JSON.stringify({ jsonrpc: "2.0", id, result: { protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "personal-browser-agent", version: "0.2.0" } } }), { headers: { "content-type": "application/json; charset=utf-8", "MCP-Protocol-Version": "2025-03-26", "cache-control": "no-store" } });
   if (payload.method === "ping") return json({ jsonrpc: "2.0", id, result: {} });
   if (payload.method === "tools/list") return json({ jsonrpc: "2.0", id, result: { tools: toolList() } });
   if (payload.method === "tools/call") {
@@ -289,7 +291,10 @@ export default {
     }
     const paths: Record<string, string> = { "/navigate": "navigate", "/text": "text", "/click": "click", "/type": "type", "/scroll": "scroll", "/screenshot": "screenshot" };
     const action = paths[url.pathname];
-    if (!action) return json({ error: "Route not found." }, 404);
+    if (!action) {
+      if (request.method === "GET") return env.ASSETS.fetch(request);
+      return json({ error: "Route not found." }, 404);
+    }
     try {
       let body: Record<string, unknown> = {};
       if (request.method === "POST") body = await readJson(request);
