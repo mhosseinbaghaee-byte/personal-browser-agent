@@ -10,7 +10,7 @@ interface BrowserRunBinding {
   getLiveView(sessionId: string, options?: { mode?: "devtools" | "tab" | "full"; expiresInMs?: number }): Promise<{ devtoolsFrontendUrl: string }>;
 }
 interface Env {
-  BROWSER: Parameters<typeof acquire>[0] & BrowserRunBinding;
+  BROWSER: Parameters<typeof connect>[0] & BrowserRunBinding;
   BROWSER_SESSIONS: DurableObjectNamespace;
   ASSETS: { fetch(request: Request): Promise<Response> };
   BROWSER_AGENT_TOKEN: string;
