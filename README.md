@@ -26,7 +26,7 @@ The Cloudflare runtime is implemented separately in `src/cloudflare-worker.ts`; 
 
 - A Cloudflare account with **Browser Run** enabled.
 - Node.js 22+.
-- A Cloudflare API token for Wrangler deployment.
+- A Cloudflare API token for Wrangler deployment with `Workers Scripts Write` and `Browser Run - Edit` permissions.
 - A separate random bearer secret for the application.
 
 The configuration uses the Browser Run browser binding and a SQLite-backed Durable Object. It does not require an Oracle VM, a Docker host, an R2 bucket, or a paid Cloudflare Workers plan.
