@@ -14,7 +14,7 @@ function ipv4IsPublic(address: string): boolean {
   if (a === 100 && b >= 64 && b <= 127) return false;
   if (a === 169 && b === 254) return false;
   if (a === 172 && b >= 16 && b <= 31) return false;
-  if (a === 192 && (b === 0 || (b === 0 && c === 0) || (b === 0 && c === 2) || (b === 88 && c === 99) || (b === 168))) return false;
+  if (a === 192 && (b === 0 || (b === 88 && c === 99) || b === 168)) return false;
   if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
   if (a === 203 && b === 0 && c === 113) return false;
   if (a === 255) return false;
@@ -47,15 +47,12 @@ export function isPublicIpAddress(address: string): boolean {
   if (version !== 6) return false;
   const value = ipv6ToBigInt(address);
   if (value === null) return false;
-  const inRange = (prefix: bigint, bits: number, length: number) => (value >> BigInt(128 - length)) === prefix;
   // Only global-unicast 2000::/3 is eligible; exclude protocol, transition,
   // benchmarking, documentation, and other special-purpose allocations.
-  if (!inRange(1n, 3, 3)) return false;
-  if (inRange(0x2001n, 0, 0)) return false;
+  if ((value >> 125n) !== 1n) return false;
   const first32 = value >> 96n;
-  const first48 = value >> 80n;
   const first16 = value >> 112n;
-  if (first32 === 0x20010db8n || first32 === 0x20010000n || first48 === 0x20010002n) return false;
+  if (first32 >= 0x20010000n && first32 <= 0x200101ffn) return false;
   if (first16 === 0x2002n || first16 === 0x3fffn) return false;
   // IPv4-mapped IPv6 must pass the IPv4 public-address policy.
   if ((value >> 32n) === 0xffffn) {
